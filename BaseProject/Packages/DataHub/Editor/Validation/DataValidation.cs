@@ -57,8 +57,10 @@ namespace Base.DataHubPackage.Editor.Validation
 
             IDataCreateRule rule = _registry.FindCreateRule(asset.GetType());
 
+            // A pool is one way in among others, so only an asset nothing else brings in is missing from it.
             if (rule != null
                 && rule.NeedsCollection(asset)
+                && (!rule.IsPool || !_usage.IsUsed(asset))
                 && _collections.IsMissingFrom(rule, asset, out Object collection))
                 row.Problems.Add(string.Format(NotInCollectionFormat, collection.name));
 

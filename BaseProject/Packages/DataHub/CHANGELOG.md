@@ -10,6 +10,8 @@ All notable changes to this package are recorded here. The format follows
 
 - `IDataCatalog` marks a type that lists every asset of a kind, like a save catalog. Being listed there no
   longer counts as use, so the usage check warns again about assets nothing else uses.
+- `IDataCreateRule.IsPool` marks a collection as a random pool. An asset another data asset or scene uses may
+  stay out of it without a problem.
 
 ### Fixed
 

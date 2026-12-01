@@ -32,7 +32,7 @@ What shows up in the window is declared by the project, one class per entry. The
 | `IDataValidator` | A check that turns the badge red, or amber through `CollectWarnings` |
 | `IDataUsageCheck` | An amber warning for assets nothing uses yet |
 | `IDataCatalog` | A type that lists every asset of a kind, like a save catalog, so it does not count as use |
-| `IDataCreateRule` | Folder, start name and collection for new assets, and which assets may stay out of it |
+| `IDataCreateRule` | Folder, start name and collection for new assets, which assets may stay out of it and whether it is a random pool |
 | `IDataHubPage` | A whole custom page, like a balancing overview |
 | `IDataSummary` | A live summary at the top of the Contents tab, like the balance of a deck |
 | `IDataPreview` | A card in the Preview tab, like the finished card face or playtest numbers |

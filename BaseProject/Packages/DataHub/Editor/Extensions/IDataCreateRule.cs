@@ -39,5 +39,12 @@ namespace Base.DataHubPackage.Editor.Extensions
         /// <param name="asset">An asset of <see cref="TargetType"/>.</param>
         /// <returns>True to require the asset in the collection.</returns>
         bool NeedsCollection(Object asset) => true;
+
+        /// <summary>
+        /// True when the collection is a random pool the game draws from, next to other ways in like a deck or a
+        /// reward. An asset that another data asset or a saved scene uses may then stay out of it, so only an asset
+        /// nothing brings in is reported missing. False for a list every asset must be in, like a lookup table.
+        /// </summary>
+        bool IsPool => false;
     }
 }
