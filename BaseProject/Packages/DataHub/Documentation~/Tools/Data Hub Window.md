@@ -80,7 +80,8 @@ On a Mac use Cmd instead of Ctrl.
 
 - **New** makes an asset in the right folder, gives it the right name and adds it to its list. It is
   selected right away. When a table holds several kinds, pick the kind from the menu.
-- **Duplicate** copies each selected asset next to the original with the next free number.
+- **Duplicate** copies each selected asset next to the original with the next free number. The copy joins the
+  collection only when the original is in it.
 - **Rename** shows the final file name before you apply it. The naming rules may add a prefix or change the
   casing.
 - **Delete** asks first and lists every deck or list the assets are taken out of. The files go to the trash.

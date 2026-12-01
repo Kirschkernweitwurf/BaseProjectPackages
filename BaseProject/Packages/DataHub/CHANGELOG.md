@@ -6,6 +6,11 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Duplicate adds the copy to the collection only when the original is in it. An asset kept out of the list on
+  purpose no longer drags its copies in.
+
 ## [1.4.0] - 2026-10-31
 
 ### Added

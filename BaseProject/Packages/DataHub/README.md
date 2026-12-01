@@ -65,7 +65,7 @@ internal sealed class GiftTable : IDataTable
 - **Sheet** menu: copy the shown rows to the clipboard or a CSV file and import edits back, matched by name and title, with a preview of every change.
 
 - **New** creates the asset in the folder of its create rule, names it through the naming conventions, runs the same reset as the inspector, and adds it to the collection list of the rule. Without a rule it lands next to the selected asset.
-- **Duplicate** copies next to the source with the next free number and adds the copy to the collection.
+- **Duplicate** copies next to the source with the next free number. The copy joins the collection only when the source is in it.
 - **Rename** shows the final name, after the naming conventions, before it is applied.
 - **Delete** removes every reference from the project's ScriptableObject assets first (list elements are removed, single fields set to none), then moves the files to the trash. Scenes and prefabs are not cleaned.
 

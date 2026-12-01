@@ -83,7 +83,11 @@ namespace Base.DataHubPackage.Editor.AssetActions
             return asset;
         }
 
-        /// <summary>Copies <paramref name="source"/> next to itself and adds the copy to its collection.</summary>
+        /// <summary>
+        /// Copies <paramref name="source"/> next to itself. The copy joins the collection only when its original is in
+        /// it, so an asset kept out of the list on purpose, like a card that must never be dealt at random, stays out
+        /// with its copies.
+        /// </summary>
         /// <param name="source">The asset to copy.</param>
         /// <param name="rule">The create rule of its type, may be null.</param>
         /// <param name="collections">The collection lookup the copy is added through.</param>
@@ -101,7 +105,9 @@ namespace Base.DataHubPackage.Editor.AssetActions
             }
 
             Object copy = AssetDatabase.LoadMainAssetAtPath(path);
-            collections.Add(rule, copy);
+
+            if (!collections.IsMissingFrom(rule, source, out _))
+                collections.Add(rule, copy);
 
             return copy;
         }
