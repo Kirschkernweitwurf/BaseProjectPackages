@@ -9,11 +9,13 @@ namespace Base.DataHubPackage.Editor.AssetActions
 {
     /// <summary>
     /// The collection assets the create rules point to: finding them, telling whether an asset is in
-    /// one, and adding it. Lookups are cached until the project changes, so validating a few hundred
-    /// rows reads each collection once.
+    /// one, and adding it. A type can have several collections, like a pool per occasion: an asset in
+    /// any of them is listed, and new assets join the first. Lookups are cached until the project changes,
+    /// so validating a few hundred rows reads each collection once.
     /// </summary>
     internal sealed class DataCollections
     {
+        private readonly Dictionary<Type, List<Object>> _allCollections = new();
         private readonly Dictionary<Type, Object> _collections = new();
         private readonly DataAssetIndex _index;
         private readonly Dictionary<Object, HashSet<Object>> _members = new();
@@ -25,6 +27,7 @@ namespace Base.DataHubPackage.Editor.AssetActions
         /// <summary>Forgets every cached lookup. Call when the project changed.</summary>
         internal void Clear()
         {
+            _allCollections.Clear();
             _collections.Clear();
             _members.Clear();
         }
@@ -47,13 +50,13 @@ namespace Base.DataHubPackage.Editor.AssetActions
         }
 
         /// <summary>
-        /// True when <paramref name="rule"/> names a collection and <paramref name="asset"/> is not in it.
-        /// A missing or broken collection was already reported and counts as not missing, so every row
-        /// does not repeat the same complaint.
+        /// True when <paramref name="rule"/> names a collection and <paramref name="asset"/> is in none of
+        /// its collection assets. A missing or broken collection was already reported and counts as not
+        /// missing, so every row does not repeat the same complaint.
         /// </summary>
         /// <param name="rule">The create rule of the asset, may be null.</param>
         /// <param name="asset">The asset to look for.</param>
-        /// <param name="collection">The collection that was searched.</param>
+        /// <param name="collection">The collection new assets join, named in the problem.</param>
         /// <returns>True when the asset should be in the collection but is not.</returns>
         internal bool IsMissingFrom(IDataCreateRule rule, Object asset, out Object collection)
         {
@@ -62,10 +65,16 @@ namespace Base.DataHubPackage.Editor.AssetActions
             if (collection == null)
                 return false;
 
-            HashSet<Object> members = Members(collection, rule.CollectionListProperty);
+            foreach (Object candidate in FindAll(rule.CollectionType))
+            {
+                HashSet<Object> members = Members(candidate, rule.CollectionListProperty);
 
-            return members != null
-                && !members.Contains(asset);
+                if (members == null
+                    || members.Contains(asset))
+                    return false;
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -77,23 +86,30 @@ namespace Base.DataHubPackage.Editor.AssetActions
         {
             Object collection = Find(rule);
 
-            if (collection == null)
+            if (collection != null)
+                AddTo(collection, rule.CollectionListProperty, asset);
+        }
+
+        /// <summary>
+        /// Adds <paramref name="copy"/> to every collection of <paramref name="rule"/> that lists
+        /// <paramref name="source"/>, so a copy joins the same pools as its original and no other.
+        /// </summary>
+        /// <param name="rule">The create rule of the asset, may be null.</param>
+        /// <param name="source">The asset that was copied.</param>
+        /// <param name="copy">The copy.</param>
+        internal void AddWhereListed(IDataCreateRule rule, Object source, Object copy)
+        {
+            if (rule?.CollectionType == null)
                 return;
 
-            using SerializedObject serialized = new(collection);
-            SerializedProperty list = serialized.FindProperty(rule.CollectionListProperty);
-
-            if (!IsObjectList(list))
+            foreach (Object collection in FindAll(rule.CollectionType))
             {
-                LogMissingList(collection, rule.CollectionListProperty);
-                return;
+                HashSet<Object> members = Members(collection, rule.CollectionListProperty);
+
+                if (members != null
+                    && members.Contains(source))
+                    AddTo(collection, rule.CollectionListProperty, copy);
             }
-
-            list.arraySize++;
-            list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = asset;
-            serialized.ApplyModifiedProperties();
-
-            _members.Remove(collection);
         }
 
         private static bool IsObjectList(SerializedProperty list) => list != null
@@ -106,10 +122,9 @@ namespace Base.DataHubPackage.Editor.AssetActions
 
         private Object Locate(Type collectionType)
         {
-            List<string> paths = new();
-            _index.CollectPaths(collectionType, paths);
+            List<Object> collections = FindAll(collectionType);
 
-            if (paths.Count == 0)
+            if (collections.Count == 0)
             {
                 CustomLogger.LogWarning($"No {collectionType.Name} asset found. New assets join no collection "
                     + "until one exists.", null);
@@ -117,13 +132,54 @@ namespace Base.DataHubPackage.Editor.AssetActions
                 return null;
             }
 
-            Object collection = AssetDatabase.LoadMainAssetAtPath(paths[0]);
+            Object collection = collections[0];
 
-            if (paths.Count > 1)
-                CustomLogger.LogWarning($"Found {paths.Count} {collectionType.Name} assets. The Data Hub uses "
+            if (collections.Count > 1)
+                CustomLogger.LogWarning($"Found {collections.Count} {collectionType.Name} assets. New assets join "
                     + $"{collection.name}.", collection);
 
             return collection;
+        }
+
+        private List<Object> FindAll(Type collectionType)
+        {
+            if (_allCollections.TryGetValue(collectionType, out List<Object> cached))
+                return cached;
+
+            List<string> paths = new();
+            _index.CollectPaths(collectionType, paths);
+
+            List<Object> collections = new();
+
+            foreach (string path in paths)
+            {
+                Object collection = AssetDatabase.LoadMainAssetAtPath(path);
+
+                if (collection != null)
+                    collections.Add(collection);
+            }
+
+            _allCollections.Add(collectionType, collections);
+
+            return collections;
+        }
+
+        private void AddTo(Object collection, string listProperty, Object asset)
+        {
+            using SerializedObject serialized = new(collection);
+            SerializedProperty list = serialized.FindProperty(listProperty);
+
+            if (!IsObjectList(list))
+            {
+                LogMissingList(collection, listProperty);
+                return;
+            }
+
+            list.arraySize++;
+            list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = asset;
+            serialized.ApplyModifiedProperties();
+
+            _members.Remove(collection);
         }
 
         private HashSet<Object> Members(Object collection, string listProperty)

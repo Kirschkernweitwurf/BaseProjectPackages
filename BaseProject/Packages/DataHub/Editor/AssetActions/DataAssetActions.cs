@@ -84,8 +84,8 @@ namespace Base.DataHubPackage.Editor.AssetActions
         }
 
         /// <summary>
-        /// Copies <paramref name="source"/> next to itself. The copy joins the collection only when its original is in
-        /// it, so an asset kept out of the list on purpose, like a card that must never be dealt at random, stays out
+        /// Copies <paramref name="source"/> next to itself. The copy joins exactly the collections its original is
+        /// in, so an asset kept out of a list on purpose, like a card that must never be dealt at random, stays out
         /// with its copies.
         /// </summary>
         /// <param name="source">The asset to copy.</param>
@@ -106,8 +106,7 @@ namespace Base.DataHubPackage.Editor.AssetActions
 
             Object copy = AssetDatabase.LoadMainAssetAtPath(path);
 
-            if (!collections.IsMissingFrom(rule, source, out _))
-                collections.Add(rule, copy);
+            collections.AddWhereListed(rule, source, copy);
 
             return copy;
         }

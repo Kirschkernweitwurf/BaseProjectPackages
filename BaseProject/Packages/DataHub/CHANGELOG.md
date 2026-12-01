@@ -17,6 +17,8 @@ All notable changes to this package are recorded here. The format follows
 
 - The usage check no longer reaches through a collection or a catalog from a scene, so a scene that shows a
   catalog does not mark everything in it as used.
+- With several collections of one type, an asset in any of them is no longer reported missing, and Duplicate
+  adds the copy to each collection its original is in.
 
 ## [1.4.1] - 2026-12-01
 
