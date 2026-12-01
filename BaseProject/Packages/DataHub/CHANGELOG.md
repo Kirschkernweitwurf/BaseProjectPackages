@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-01
+
 ### Added
 
 - `IDataCatalog` marks a type that lists every asset of a kind, like a save catalog. Being listed there no
