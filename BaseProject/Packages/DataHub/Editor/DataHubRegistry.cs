@@ -13,6 +13,7 @@ namespace Base.DataHubPackage.Editor
     /// </summary>
     internal sealed class DataHubRegistry
     {
+        private readonly List<IDataCatalog> _catalogs = new();
         private readonly List<IDataColumn> _columns = new();
         private readonly List<IDataCreateRule> _createRules = new();
         private readonly List<IDataFieldText> _fieldTexts = new();
@@ -35,6 +36,7 @@ namespace Base.DataHubPackage.Editor
         /// <summary>Finds and creates every extension in the loaded assemblies.</summary>
         internal DataHubRegistry()
         {
+            Collect(_catalogs);
             Collect(_columns);
             Collect(_createRules);
             Collect(_fieldTexts);
@@ -198,6 +200,20 @@ namespace Base.DataHubPackage.Editor
             foreach (IDataCreateRule rule in _createRules)
             {
                 if (IsTarget(rule.CollectionType, assetType))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>True when assets of <paramref name="assetType"/> list every asset of a kind.</summary>
+        /// <param name="assetType">The type of an asset.</param>
+        /// <returns>True for a catalog type.</returns>
+        internal bool IsCatalogType(Type assetType)
+        {
+            foreach (IDataCatalog catalog in _catalogs)
+            {
+                if (IsTarget(catalog.TargetType, assetType))
                     return true;
             }
 

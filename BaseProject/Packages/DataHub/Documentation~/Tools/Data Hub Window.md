@@ -133,7 +133,8 @@ Hover the number to read what is wrong. The common ones:
 - **Not in ...** means the asset is missing from the list it belongs in. Right click the row and pick
   **Add to Collection**. A project can let some assets stay out, like a card that belongs to one deck and
   must not show up in a random pool.
-- **Not used anywhere yet** is a warning: the asset is only in its list, no deck or scene uses it.
+- **Not used anywhere yet** is a warning: the asset is only in its list, no deck or scene uses it. Catalogs
+  that list everything, like a save catalog, don't count as use.
 - Projects can add warnings too, like a missing translation.
 - Projects add their own checks, for example a deck that holds a card too often.
 

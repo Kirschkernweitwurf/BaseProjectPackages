@@ -6,6 +6,16 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `IDataCatalog` marks a type that lists every asset of a kind, like a save catalog. Being listed there no
+  longer counts as use, so the usage check warns again about assets nothing else uses.
+
+### Fixed
+
+- The usage check no longer reaches through a collection or a catalog from a scene, so a scene that shows a
+  catalog does not mark everything in it as used.
+
 ## [1.4.1] - 2026-12-01
 
 ### Fixed

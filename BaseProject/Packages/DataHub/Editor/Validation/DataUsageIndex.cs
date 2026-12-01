@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Base.DataHubPackage.Editor.AssetActions;
 using UnityEditor;
@@ -9,8 +10,8 @@ namespace Base.DataHubPackage.Editor.Validation
     /// Which assets other data assets or scenes refer to. Data assets are read as they are loaded, not from
     /// the saved dependency data, so a card added to a deck counts as used before the deck is saved. Scenes
     /// are read from the dependency data, once per rebuild, because they change rarely and are expensive to
-    /// open. Collections are left out: every card is in its collection, which says nothing about whether it
-    /// is played.
+    /// open. Collections and catalogs are left out, also on the way from a scene: every card is in its collection
+    /// and its catalog, which says nothing about whether it is played.
     /// </summary>
     internal sealed class DataUsageIndex
     {
@@ -59,7 +60,7 @@ namespace Base.DataHubPackage.Editor.Validation
 
             foreach (DataAssetEntry entry in _assets.Entries)
             {
-                if (_registry.IsCollectionType(entry.Type))
+                if (IsListType(entry.Type))
                     continue;
 
                 Object owner = AssetDatabase.LoadMainAssetAtPath(entry.Path);
@@ -71,15 +72,44 @@ namespace Base.DataHubPackage.Editor.Validation
             return used;
         }
 
-        private static HashSet<string> CollectSceneDependencies()
+        // Follows the scenes step by step and stops at a collection or a catalog: a scene that shows a catalog,
+        // like a collection book, would otherwise count every asset in it as used.
+        private HashSet<string> CollectSceneDependencies()
         {
-            List<string> scenes = new();
+            HashSet<string> lists = new();
+
+            foreach (DataAssetEntry entry in _assets.Entries)
+            {
+                if (IsListType(entry.Type))
+                    lists.Add(entry.Path);
+            }
+
+            HashSet<string> reached = new();
+            Queue<string> open = new();
 
             foreach (string guid in AssetDatabase.FindAssets(ScenesFilter, new[] { DataAssetActions.AssetsRoot }))
-                scenes.Add(AssetDatabase.GUIDToAssetPath(guid));
+            {
+                string scene = AssetDatabase.GUIDToAssetPath(guid);
 
-            return new HashSet<string>(AssetDatabase.GetDependencies(scenes.ToArray(), true));
+                if (reached.Add(scene))
+                    open.Enqueue(scene);
+            }
+
+            while (open.Count > 0)
+            {
+                foreach (string dependency in AssetDatabase.GetDependencies(open.Dequeue(), false))
+                {
+                    if (reached.Add(dependency)
+                        && !lists.Contains(dependency))
+                        open.Enqueue(dependency);
+                }
+            }
+
+            return reached;
         }
+
+        private bool IsListType(Type type) => _registry.IsCollectionType(type)
+            || _registry.IsCatalogType(type);
 
         private static void CollectReferences(Object owner, HashSet<Object> used)
         {
