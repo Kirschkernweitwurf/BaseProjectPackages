@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-01
+
 ### Fixed
 
 - Duplicate adds the copy to the collection only when the original is in it. An asset kept out of the list on
