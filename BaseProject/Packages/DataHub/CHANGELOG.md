@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-02
+
 ### Added
 
 - Sheet imports write text columns too, through their `IDataEditableFieldText`. A text comes in before its
