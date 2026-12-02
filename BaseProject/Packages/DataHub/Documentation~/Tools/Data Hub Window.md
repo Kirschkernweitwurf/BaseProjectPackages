@@ -160,6 +160,10 @@ Hover the number to read what is wrong. The common ones:
 
 **Export CSV** and **Import CSV** do the same with a file. Columns the table can't edit are left alone.
 
+Text columns that are text boxes in the table come back too. A text comes in before its translations, whatever the
+order of the sheet's columns, so a new text and its translation can arrive together. An empty cell leaves its text
+alone, so a sheet without the translations doesn't wipe them.
+
 ## Good to know
 
 - The hub updates on its own when assets change. The refresh button is rarely needed.

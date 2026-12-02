@@ -6,6 +6,11 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Sheet imports write text columns too, through their `IDataEditableFieldText`. A text comes in before its
+  translations, whatever the sheet's column order, and an empty cell leaves its text alone.
+
 ## [1.7.0] - 2026-12-02
 
 ### Added
