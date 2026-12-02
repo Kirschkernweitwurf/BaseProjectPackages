@@ -193,7 +193,7 @@ The types Unity cannot store on its own.
 
 | Attribute | What it does |
 | --- | --- |
-| `[ReferencePicker]` | Offers every implementation of the field type and stores the one that is picked by reference, which is how an interface field is filled in from the inspector at all. |
+| `[ReferencePicker]` | Offers every implementation of the field type and stores the one that is picked by reference, which is how an interface field is filled in from the inspector at all. An `IReferencePickerNames` class names the implementations of a base type in plain words, with a sentence on what each does. |
 
 ## Reading these docs
 

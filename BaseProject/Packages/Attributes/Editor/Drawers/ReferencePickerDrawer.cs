@@ -97,13 +97,13 @@ namespace Base.AttributesPackage.Editor.Drawers
             EditorGUI.indentLevel--;
         }
 
-        private static string CurrentLabel(SerializedProperty property)
+        private static GUIContent CurrentContent(SerializedProperty property)
         {
             object value = property.managedReferenceValue;
 
             return value == null
-                ? ReferencePickerAttribute.NullLabel
-                : value.GetType().Name;
+                ? new GUIContent(ReferencePickerAttribute.NullLabel)
+                : ReferencePickerNames.ContentFor(value.GetType());
         }
 
         private void DrawHeader(Rect rect, SerializedProperty property, GUIContent label)
@@ -114,7 +114,7 @@ namespace Base.AttributesPackage.Editor.Drawers
             Rect buttonRect = new(rect.x + EditorGUIUtility.labelWidth, rect.y,
                 rect.width - EditorGUIUtility.labelWidth, rect.height);
 
-            if (!EditorGUI.DropdownButton(buttonRect, new GUIContent(CurrentLabel(property)), FocusType.Keyboard))
+            if (!EditorGUI.DropdownButton(buttonRect, CurrentContent(property), FocusType.Keyboard))
                 return;
 
             if (!ManagedReferenceTypes.TryResolveFieldType(property, out Type declaredType))
@@ -133,7 +133,7 @@ namespace Base.AttributesPackage.Editor.Drawers
             };
 
             foreach (Type candidate in candidates)
-                labels.Add(ManagedReferenceTypes.LabelFor(candidate));
+                labels.Add(ReferencePickerNames.EntryFor(candidate));
 
             // The property is captured for the callback, which runs after this OnGUI call has returned.
             SerializedProperty captured = property.Copy();

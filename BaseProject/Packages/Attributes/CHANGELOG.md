@@ -8,6 +8,11 @@ Changes made before 1.7.5 were not recorded.
 
 ## [Unreleased]
 
+### Added
+
+- `IReferencePickerNames` lets a project name the implementations a `[ReferencePicker]` offers in plain words: a
+  menu path and one sentence on what each does, shown in the picker and as the tooltip of the picked one.
+
 ## [1.9.1] - 2026-10-28
 
 ### Changed

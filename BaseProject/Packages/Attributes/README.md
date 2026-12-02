@@ -272,7 +272,7 @@ public Material material;
 
 `[Expandable]` adds a toggle next to an asset reference that draws the asset's own inspector inline, so a ScriptableObject can be edited without changing the Project window selection.
 
-`[ReferencePicker]` gives a `[SerializeReference]` field the type picker Unity does not provide, so the concrete implementation can be chosen and swapped in the inspector. The picker is searchable and grouped by namespace.
+`[ReferencePicker]` gives a `[SerializeReference]` field the type picker Unity does not provide, so the concrete implementation can be chosen and swapped in the inspector. The picker is searchable and grouped by namespace. A project can name the implementations of a base type in plain words with an `IReferencePickerNames` class: a menu path like `Score/Mood Streak` and one sentence on what each does, which the search finds too and the picked one shows as its tooltip.
 
 ```csharp
 [Expandable] public WeaponConfig config;
