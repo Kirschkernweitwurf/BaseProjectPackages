@@ -38,6 +38,7 @@ namespace Base.DataHubPackage.Editor.Table
 
         private readonly DataTableColumns _columns;
         private readonly List<DataRow> _filtered = new();
+        private readonly DataHubRegistry _registry;
         private readonly List<DataRow> _rows = new();
         private readonly HashSet<DataRow> _selection = new();
         private readonly DataTableSorting _sorting = new();
@@ -62,6 +63,7 @@ namespace Base.DataHubPackage.Editor.Table
         internal DataTableView(IDataTable table, DataHubRegistry registry)
         {
             Table = table;
+            _registry = registry;
 
             List<IDataColumn> computed = new();
             registry.CollectColumns(table.DataType, computed);
@@ -137,7 +139,7 @@ namespace Base.DataHubPackage.Editor.Table
             Dispose();
 
             List<string> paths = new();
-            index.CollectPaths(Table.DataType, paths);
+            index.CollectRows(Table, _registry, paths);
 
             foreach (string path in paths)
             {

@@ -64,12 +64,13 @@ namespace Base.DataHubPackage.Editor
 
         /// <summary>Reads the asset counts of every table again.</summary>
         /// <param name="index">The assets of the project.</param>
-        internal void RefreshCounts(DataAssetIndex index)
+        /// <param name="registry">The extensions, which say which types a table lists.</param>
+        internal void RefreshCounts(DataAssetIndex index, DataHubRegistry registry)
         {
             foreach (DataHubTreeNode node in _nodes)
             {
                 if (node.Table != null)
-                    node.Count = index.Count(node.Table.DataType);
+                    node.Count = index.CountRows(node.Table, registry);
             }
         }
 

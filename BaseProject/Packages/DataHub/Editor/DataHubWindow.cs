@@ -395,7 +395,7 @@ namespace Base.DataHubPackage.Editor
                 _sidePanel.Invalidate();
                 _pins.Invalidate();
                 _recent.Invalidate();
-                _tree.RefreshCounts(_index);
+                _tree.RefreshCounts(_index, _registry);
             }
 
             if (_needsViewSwap)

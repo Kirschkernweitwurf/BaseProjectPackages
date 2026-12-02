@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Base.DataHubPackage.Editor.Extensions;
 using UnityEditor;
 
 namespace Base.DataHubPackage.Editor
@@ -48,6 +49,36 @@ namespace Base.DataHubPackage.Editor
                 if (dataType.IsAssignableFrom(entry.Type))
                     paths.Add(entry.Path);
             }
+        }
+
+        /// <summary>Appends the path of every asset that is a row of <paramref name="table"/>.</summary>
+        /// <param name="table">The table to list.</param>
+        /// <param name="registry">The extensions, which say which types a table lists.</param>
+        /// <param name="paths">The list the paths are appended to.</param>
+        internal void CollectRows(IDataTable table, DataHubRegistry registry, List<string> paths)
+        {
+            foreach (DataAssetEntry entry in _entries)
+            {
+                if (registry.IsListedIn(table, entry.Type))
+                    paths.Add(entry.Path);
+            }
+        }
+
+        /// <summary>How many assets are rows of <paramref name="table"/>.</summary>
+        /// <param name="table">The table to count.</param>
+        /// <param name="registry">The extensions, which say which types a table lists.</param>
+        /// <returns>The number of rows.</returns>
+        internal int CountRows(IDataTable table, DataHubRegistry registry)
+        {
+            int count = 0;
+
+            foreach (DataAssetEntry entry in _entries)
+            {
+                if (registry.IsListedIn(table, entry.Type))
+                    count++;
+            }
+
+            return count;
         }
 
         /// <summary>How many assets are of <paramref name="dataType"/> or a type derived from it.</summary>

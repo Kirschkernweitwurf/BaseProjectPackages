@@ -68,7 +68,7 @@ namespace Base.DataHubPackage.Editor.Overview
             foreach (IDataTable table in tables)
             {
                 paths.Clear();
-                index.CollectPaths(table.DataType, paths);
+                index.CollectRows(table, registry, paths);
 
                 int problems = 0;
                 int warnings = 0;

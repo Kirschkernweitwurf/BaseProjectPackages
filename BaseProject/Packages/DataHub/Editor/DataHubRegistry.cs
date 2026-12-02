@@ -178,6 +178,23 @@ namespace Base.DataHubPackage.Editor
             return null;
         }
 
+        /// <summary>
+        /// True when <paramref name="table"/> lists assets of <paramref name="assetType"/>. A table of an abstract type
+        /// lists every derived type, like "All Cards". A table of a concrete type leaves out a derived type that has a
+        /// table of its own, so that type shows in its own table only.
+        /// </summary>
+        /// <param name="table">The table.</param>
+        /// <param name="assetType">The concrete type of an asset.</param>
+        /// <returns>True when the asset is a row of the table.</returns>
+        internal bool IsListedIn(IDataTable table, Type assetType)
+        {
+            if (!IsTarget(table.DataType, assetType))
+                return false;
+
+            return table.DataType.IsAbstract
+                || FindTable(assetType)?.DataType == table.DataType;
+        }
+
         /// <summary>True when the project wants a warning on unused assets of <paramref name="assetType"/>.</summary>
         /// <param name="assetType">The concrete type of the asset.</param>
         /// <returns>True when its usage is checked.</returns>
