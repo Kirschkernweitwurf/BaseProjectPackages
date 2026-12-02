@@ -8,6 +8,8 @@ Changes made before 1.7.5 were not recorded.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-02
+
 ### Added
 
 - `IReferencePickerNames` lets a project name the implementations a `[ReferencePicker]` offers in plain words: a
