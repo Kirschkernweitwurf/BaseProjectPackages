@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-02
+
 ### Added
 
 - `IDataEditableFieldText` turns a field text column into text boxes, so a designer writes a text right in the
