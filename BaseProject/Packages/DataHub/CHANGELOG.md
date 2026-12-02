@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-02
+
 ### Changed
 
 - A table of a concrete type no longer lists a derived type that has a table of its own, so such assets show in
