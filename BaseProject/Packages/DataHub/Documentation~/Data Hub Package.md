@@ -29,6 +29,7 @@ What shows up in the window is declared by the project, one class per entry. The
 | `IDataTable` | A type as a table in the tree |
 | `IDataColumn` | A computed column |
 | `IDataFieldText` | One readable text column for a field type, like a localized string |
+| `IDataEditableFieldText` | A text column a designer writes right in the table, like the English and German text of a localized string |
 | `IDataValidator` | A check that turns the badge red, or amber through `CollectWarnings` |
 | `IDataUsageCheck` | An amber warning for assets nothing uses yet |
 | `IDataCatalog` | A type that lists every asset of a kind, like a save catalog, so it does not count as use |

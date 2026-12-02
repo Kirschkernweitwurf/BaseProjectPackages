@@ -6,6 +6,13 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `IDataEditableFieldText` turns a field text column into text boxes, so a designer writes a text right in the
+  table. The extension writes it with its own undo step, for example into a string table.
+- `IDataFieldText.HeaderSuffix`: several field texts for one type now each get a column, like a second one for the
+  German text.
+
 ## [1.6.0] - 2026-12-02
 
 ### Changed

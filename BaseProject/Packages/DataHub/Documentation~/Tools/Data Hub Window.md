@@ -166,4 +166,6 @@ Hover the number to read what is wrong. The common ones:
 - Drag a row by its name to drop the selected assets on a list, an object field or the Project window.
 - Lists and some special fields show as read only text in the table. Edit asset lists in the Contents tab and
   everything else in the Inspector tab.
+- Some text columns of a project are text boxes, like the text of a localized string. Click a cell, type and hit
+  **Enter**. Such an edit reaches its own row only.
 - Delete only cleans up data assets. A scene or prefab that points at a deleted asset keeps an empty field.

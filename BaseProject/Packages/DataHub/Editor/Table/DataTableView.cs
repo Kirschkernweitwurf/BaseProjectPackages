@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Base.DataHubPackage.Editor.Extensions;
 using Base.DataHubPackage.Editor.Validation;
 using Base.EditorUIPackage.Editor;
+using Base.UtilityPackage.Logging;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -33,6 +34,7 @@ namespace Base.DataHubPackage.Editor.Table
         private const float OkIconAlpha = 0.55f;
         private const string OkTooltip = "All good, nothing to fix here.";
         private const string PingTooltip = "Click to find this asset in the Project window.";
+        private const string TextFailedFormat = "Couldn't write the {0} text: {1}";
         private const string WarningsTooltipFormat = "Worth a second look:\n{0}";
         private const float WheelStep = 20f;
 
@@ -70,7 +72,7 @@ namespace Base.DataHubPackage.Editor.Table
             computed.RemoveAll(column => table.IsColumnHidden(column.GetType()));
 
             _columns = new DataTableColumns(table.DataType.FullName,
-                DataColumnBuilder.Build(table.DataType, computed, registry.FieldTextFor, table.IsFieldHidden));
+                DataColumnBuilder.Build(table.DataType, computed, registry.FieldTextsFor, table.IsFieldHidden));
         }
 
         /// <summary>The table entry this view shows.</summary>
@@ -753,18 +755,26 @@ namespace Base.DataHubPackage.Editor.Table
                     DrawField(cell, column, row, isSelected, styles, validation);
                     break;
 
+                case EDataColumnKind.FieldText when column.IsEditable:
+                    DrawFieldText(cell, column, row, styles, validation);
+                    break;
+
                 case EDataColumnKind.Computed:
                 case EDataColumnKind.FieldText:
-                    string text = row.CellText(column);
-
-                    GUIStyle detail = column.Alignment == TextAnchor.MiddleRight
-                        ? styles.DetailNumber
-                        : styles.Detail;
-
-                    GUI.Label(cell, new GUIContent(text, text), detail);
-
+                    DrawText(cell, column, row, styles);
                     break;
             }
+        }
+
+        private static void DrawText(Rect cell, DataColumn column, DataRow row, DataHubStyles styles)
+        {
+            string text = row.CellText(column);
+
+            GUIStyle detail = column.Alignment == TextAnchor.MiddleRight
+                ? styles.DetailNumber
+                : styles.Detail;
+
+            GUI.Label(cell, new GUIContent(text, text), detail);
         }
 
         private void DrawField(Rect cell, DataColumn column, DataRow row, bool isSelected, DataHubStyles styles,
@@ -781,6 +791,39 @@ namespace Base.DataHubPackage.Editor.Table
                 return;
 
             ApplyEdit(row, column, property, validation);
+        }
+
+        // The extension writes the text and its undo step itself, often outside the asset, so the edit reaches
+        // this row only and the row reads its asset again afterwards.
+        private void DrawFieldText(Rect cell, DataColumn column, DataRow row, DataHubStyles styles,
+            DataValidation validation)
+        {
+            IDataEditableFieldText editor = (IDataEditableFieldText)column.FieldText;
+            SerializedProperty property = row.Serialized.FindProperty(column.PropertyPath);
+            if (property == null
+                || !editor.CanEdit(property))
+            {
+                DrawText(cell, column, row, styles);
+                return;
+            }
+
+            string text = row.CellText(column);
+            string typed = EditorGUI.DelayedTextField(LineRect(cell), text, styles.CellText);
+            if (typed == text)
+                return;
+
+            try
+            {
+                editor.SetText(property, typed);
+            }
+            catch (Exception exception)
+            {
+                CustomLogger.LogError(string.Format(TextFailedFormat, column.Header, exception.Message), row.Asset);
+            }
+
+            row.Serialized.Update();
+            validation.Validate(row);
+            CountProblems();
         }
 
         // One line per column edge over the rows, not per cell, and none below the last row.

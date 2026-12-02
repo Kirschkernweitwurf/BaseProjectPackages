@@ -35,16 +35,18 @@ namespace Base.DataHubPackage.Editor.Table
         private const float ObjectWidth = 160f;
         private const char PathSeparator = '.';
         private const float StringWidth = 180f;
+        private const string SuffixHeaderFormat = "{0} {1}";
+        private const string SuffixKeyFormat = "{0}:{1}";
         private const float SummaryWidth = 90f;
 
         /// <summary>The columns of a table listing <paramref name="dataType"/>.</summary>
         /// <param name="dataType">The type the table lists.</param>
         /// <param name="computed">The computed columns that apply to the type, in their order.</param>
-        /// <param name="fieldTextFor">The extension that shows a field type as text, or null for none.</param>
+        /// <param name="fieldTextsFor">The extensions that show a field type as text, empty for none.</param>
         /// <param name="isFieldHidden">True for a field path the table leaves out.</param>
         /// <returns>The name and check columns, the field columns, then the computed columns.</returns>
         internal static List<DataColumn> Build(Type dataType, IReadOnlyList<IDataColumn> computed,
-            Func<Type, IDataFieldText> fieldTextFor, Func<string, bool> isFieldHidden)
+            Func<Type, List<IDataFieldText>> fieldTextsFor, Func<string, bool> isFieldHidden)
         {
             List<DataColumn> columns = new()
             {
@@ -59,7 +61,7 @@ namespace Base.DataHubPackage.Editor.Table
                 }
             };
 
-            AddFields(dataType, null, null, 0, new DataFieldRules(fieldTextFor, isFieldHidden), columns);
+            AddFields(dataType, null, null, 0, new DataFieldRules(fieldTextsFor, isFieldHidden), columns);
 
             foreach (IDataColumn column in computed)
             {
@@ -99,19 +101,15 @@ namespace Base.DataHubPackage.Editor.Table
                 bool isReference = Attribute.IsDefined(field, typeof(SerializeReference));
 
                 // Checked before flattening: the inner fields of such a type are exactly what it hides.
-                IDataFieldText fieldText = isReference
+                List<IDataFieldText> fieldTexts = isReference
                     ? null
-                    : rules.FieldTextFor(fieldType);
+                    : rules.FieldTextsFor(fieldType);
 
-                if (fieldText != null)
+                if (fieldTexts != null
+                    && fieldTexts.Count > 0)
                 {
-                    columns.Add(new DataColumn(EDataColumnKind.FieldText, path, label, group, StringWidth)
-                    {
-                        PropertyPath = path,
-                        FieldType = fieldType,
-                        FieldText = fieldText,
-                        Tooltip = DataColumnTooltip.Field(field, false)
-                    });
+                    foreach (IDataFieldText fieldText in fieldTexts)
+                        columns.Add(BuildFieldText(field, path, label, group, fieldText));
 
                     continue;
                 }
@@ -143,6 +141,30 @@ namespace Base.DataHubPackage.Editor.Table
                     MaxValue = MaxOf(field)
                 });
             }
+        }
+
+        // A suffix keeps the key of each column apart, so its saved width and spot stay its own.
+        private static DataColumn BuildFieldText(FieldInfo field, string path, string label, string group,
+            IDataFieldText fieldText)
+        {
+            string suffix = fieldText.HeaderSuffix;
+            bool hasSuffix = !string.IsNullOrEmpty(suffix);
+            string key = hasSuffix
+                ? string.Format(SuffixKeyFormat, path, suffix)
+                : path;
+            string header = hasSuffix
+                ? string.Format(SuffixHeaderFormat, label, suffix)
+                : label;
+            bool isEditable = fieldText is IDataEditableFieldText;
+
+            return new DataColumn(EDataColumnKind.FieldText, key, header, group, StringWidth)
+            {
+                PropertyPath = path,
+                FieldType = field.FieldType,
+                FieldText = fieldText,
+                IsEditable = isEditable,
+                Tooltip = DataColumnTooltip.Field(field, isEditable)
+            };
         }
 
         private static bool IsCollection(Type type) => DataSerializedFields.ElementType(type) != null;

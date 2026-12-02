@@ -40,7 +40,8 @@ All in `Base.DataHubPackage.Editor.Extensions`. Each implementation needs a para
 |---|---|
 | `IDataTable` | A data type listed as a table, at a path in the tree. An abstract type lists every derived type with the shared columns; a concrete type leaves out a derived type that has a table of its own. Override `IsFieldHidden` or `IsColumnHidden` to leave out columns that mean nothing for the type, and `Description` to tell a designer what the data is. |
 | `IDataColumn` | A computed, read-only column for a type and its derived types. Give it a `Tooltip` that says what it means, and `IsNumeric` for numbers. |
-| `IDataFieldText` | Shows every field of a type as one read-only text column instead of one column per inner field, for example a localized string as its text. Exported to sheets, never imported. |
+| `IDataFieldText` | Shows every field of a type as one read-only text column instead of one column per inner field, for example a localized string as its text. Several for one type each get a column, told apart by `HeaderSuffix`, like "DE" for the German text. Exported to sheets, never imported. |
+| `IDataEditableFieldText` | An `IDataFieldText` whose cells are text boxes. The extension writes the typed text with its own undo step, for example into a string table. `CanEdit` keeps a cell read only, like a localized string without a key. |
 | `IDataValidator` | A project check. Problems show as a red badge; `CollectWarnings` adds amber warnings, like a missing translation. |
 | `IDataCreateRule` | Folder, start name and collection list for new assets of a type. The most specific rule wins. Override `NeedsCollection` for assets that may stay out of the collection, and `IsPool` for a random pool that assets used elsewhere may stay out of. |
 | `IDataHubPage` | A whole custom page in the tree, drawn with GUILayout. |

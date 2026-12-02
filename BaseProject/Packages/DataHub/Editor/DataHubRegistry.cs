@@ -50,6 +50,10 @@ namespace Base.DataHubPackage.Editor
             _columns.Sort((first, second) => first.Order.CompareTo(second.Order));
             _summaries.Sort((first, second) => first.Order.CompareTo(second.Order));
             _previews.Sort((first, second) => first.Order.CompareTo(second.Order));
+
+            // A column without a suffix shows the field as it is, so it comes before its variants.
+            _fieldTexts.Sort((first, second) => string.CompareOrdinal(first.HeaderSuffix ?? string.Empty,
+                second.HeaderSuffix ?? string.Empty));
         }
 
         /// <summary>
@@ -75,18 +79,19 @@ namespace Base.DataHubPackage.Editor
             }
         }
 
-        /// <summary>The extension that shows fields of <paramref name="fieldType"/> as text, or null.</summary>
+        /// <summary>The extensions that show fields of <paramref name="fieldType"/> as text, one column each.</summary>
         /// <param name="fieldType">The declared type of a serialized field.</param>
-        /// <returns>The first matching extension, or null.</returns>
-        internal IDataFieldText FieldTextFor(Type fieldType)
+        /// <returns>The matching extensions in column order. Empty for none.</returns>
+        internal List<IDataFieldText> FieldTextsFor(Type fieldType)
         {
+            List<IDataFieldText> found = new();
             foreach (IDataFieldText fieldText in _fieldTexts)
             {
                 if (IsTarget(fieldText.FieldType, fieldType))
-                    return fieldText;
+                    found.Add(fieldText);
             }
 
-            return null;
+            return found;
         }
 
         /// <summary>Appends the summaries that describe assets of <paramref name="assetType"/>.</summary>
