@@ -300,7 +300,7 @@ namespace Base.DataHubPackage.Editor
                 clipping = TextClipping.Ellipsis
             }, EditorPalette.Text);
 
-            TableCard = BuildFill(EditorPalette.Card, EditorMetrics.CardCornerRadius);
+            TableCard = BuildFill(EditorPalette.Card, EditorMetrics.CardCornerRadius);
 
             Subtitle = new GUIStyle(Summary)
             {
