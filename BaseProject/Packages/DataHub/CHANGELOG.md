@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-09
+
 ### Added
 
 - Tab and Shift+Tab write a cell and move to the next or previous cell of the row.
