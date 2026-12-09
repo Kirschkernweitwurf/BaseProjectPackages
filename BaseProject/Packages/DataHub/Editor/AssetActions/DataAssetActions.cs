@@ -78,7 +78,7 @@ namespace Base.DataHubPackage.Editor.AssetActions
             Unsupported.SmartReset(asset);
 
             AssetDatabase.CreateAsset(asset, path);
-            collections.Add(rule, asset);
+            collections.Add(rule, asset, isUndoable: false);
 
             return asset;
         }

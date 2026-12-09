@@ -39,9 +39,13 @@ namespace Base.DataHubPackage.Editor.AssetActions
             foreach (DataAssetEntry entry in index.Entries)
             {
                 // The dependency list is cached by the asset database, so it filters out almost every
-                // asset before any of them is loaded.
-                if (targetPaths.Contains(entry.Path)
-                    || !DependsOnAny(entry.Path, targetPaths))
+                // asset before any of them is loaded. It only knows saved files. The hub doesn't save its
+                // edits, so an asset with unsaved changes is searched anyway.
+                if (targetPaths.Contains(entry.Path))
+                    continue;
+
+                if (!DependsOnAny(entry.Path, targetPaths)
+                    && !HasUnsavedChanges(entry.Path))
                     continue;
 
                 CollectReferences(AssetDatabase.LoadMainAssetAtPath(entry.Path), targetSet, references);
@@ -81,6 +85,9 @@ namespace Base.DataHubPackage.Editor.AssetActions
 
             return false;
         }
+
+        private static bool HasUnsavedChanges(string path) => AssetDatabase.IsMainAssetAtPathLoaded(path)
+            && EditorUtility.IsDirty(AssetDatabase.LoadMainAssetAtPath(path));
 
         private static void CollectReferences(Object owner, HashSet<Object> targets, List<DataReference> references)
         {

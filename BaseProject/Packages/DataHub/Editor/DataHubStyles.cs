@@ -75,6 +75,7 @@ namespace Base.DataHubPackage.Editor
         private const int HeaderButtonPadding = 8;
         private const int IconButtonPadding = 4;
         private const float LightSidebarAlpha = 0.04f;
+        private const string ObjectFieldButtonStyleName = "ObjectFieldButton";
         private const int PageTitleFontSize = 17;
         private const int SegmentCornerRadius = 5;
         private const float TreeSelectionAlpha = 0.28f;
@@ -177,6 +178,9 @@ namespace Base.DataHubPackage.Editor
         /// <summary>The track behind the segments of a segmented control.</summary>
         internal GUIStyle SegmentTrack { get; private set; }
 
+        /// <summary>The round picker button of Unity's object field, for an asset cell on a selected row.</summary>
+        internal GUIStyle ObjectFieldButton { get; private set; }
+
         /// <summary>The number in the middle of a count stepper.</summary>
         internal GUIStyle StepperNumber { get; private set; }
 
@@ -202,6 +206,9 @@ namespace Base.DataHubPackage.Editor
                 alignment = TextAnchor.MiddleRight
             };
             CellPopup = BuildCellField(EditorStyles.popup, TextAnchor.MiddleLeft);
+
+            // Unity keeps this style internal, so it comes from the skin by name.
+            ObjectFieldButton = GUI.skin.FindStyle(ObjectFieldButtonStyleName) ?? EditorStyles.miniButton;
             StepperNumber = BuildCellField(EditorStyles.textField, TextAnchor.MiddleCenter);
 
             DropHighlight = BuildFill(EditorPalette.WithAlpha(EditorPalette.Accent, DropHighlightAlpha),
@@ -327,7 +334,7 @@ namespace Base.DataHubPackage.Editor
         };
 
         // The editor's field look on hover and focus only. A table full of boxed fields reads as a form
-        // rather than as data, and the values are what the eye should find.
+        // rather than as data. The values are what the eye should find.
         private GUIStyle BuildCellField(GUIStyle source, TextAnchor alignment)
         {
             int radius = Mathf.Max(1, source.border.left);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using Base.DataHubPackage.Editor.Lists;
 using Base.DataHubPackage.Editor.Table;
@@ -15,8 +16,10 @@ namespace Base.DataHubPackage.Editor.AssetActions
     /// </summary>
     internal static class DataReplace
     {
+        private const char ArrayElementEnd = ']';
         private const string ArrayElementMarker = ".Array.data[";
         private const string ArraySegment = "Array";
+        private const string ElementFieldLabelFormat = "{0} {1}: {2}";
         private const char PathSeparator = '.';
         private const string UndoFormat = "Replace {0}";
 
@@ -32,8 +35,11 @@ namespace Base.DataHubPackage.Editor.AssetActions
 
             foreach (DataReference reference in DataReferenceCleaner.Find(new[] { asset }, index))
             {
+                // Only a slot of the list itself is a list line. A field in a list of structs, like the card of a
+                // deck entry, is a field of its own: the list's elements are no assets to compare.
                 int marker = reference.PropertyPath.LastIndexOf(ArrayElementMarker, StringComparison.Ordinal);
-                bool isList = marker >= 0;
+                bool isList = marker >= 0
+                    && reference.PropertyPath[reference.PropertyPath.Length - 1] == ArrayElementEnd;
 
                 string path = isList
                     ? reference.PropertyPath.Substring(0, marker)
@@ -146,6 +152,7 @@ namespace Base.DataHubPackage.Editor.AssetActions
             return 1;
         }
 
+        // A field in a list of structs names its list and line too, so two of them in one asset tell apart.
         private static string LabelOf(string path)
         {
             int separator = path.LastIndexOf(PathSeparator);
@@ -154,7 +161,21 @@ namespace Base.DataHubPackage.Editor.AssetActions
                 ? path
                 : path.Substring(separator + 1);
 
-            return DataColumnLabel.Clean(name);
+            string label = DataColumnLabel.Clean(name);
+            int marker = path.LastIndexOf(ArrayElementMarker, StringComparison.Ordinal);
+
+            if (marker < 0)
+                return label;
+
+            int start = marker + ArrayElementMarker.Length;
+            int end = path.IndexOf(ArrayElementEnd, start);
+
+            if (end < 0
+                || !int.TryParse(path.Substring(start, end - start), NumberStyles.None, CultureInfo.InvariantCulture,
+                    out int index))
+                return label;
+
+            return string.Format(ElementFieldLabelFormat, LabelOf(path.Substring(0, marker)), index + 1, label);
         }
 
         // Walks the serialized path through the field types, so a slot's accepted type is known without

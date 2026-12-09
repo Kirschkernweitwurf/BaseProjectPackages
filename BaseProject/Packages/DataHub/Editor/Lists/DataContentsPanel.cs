@@ -29,6 +29,7 @@ namespace Base.DataHubPackage.Editor.Lists
 
         private readonly Dictionary<string, int> _addAmounts = new();
         private readonly Dictionary<string, Object> _addPicks = new();
+        private readonly DataCountBox _countBox = new();
         private readonly List<DataListGroup> _groups = new();
         private readonly DataHubRegistry _registry;
         private readonly List<IDataSummary> _summaries = new();
@@ -166,10 +167,9 @@ namespace Base.DataHubPackage.Editor.Lists
 
             foreach (DataListGroup group in groups)
             {
-                int count = DataListRowGui.DrawLayout(group.Item, null, group.Count, false, true, styles,
-                    out _);
-
-                if (count == group.Count)
+                if (!DataListRowGui.DrawLayout(group.Item, null, group.Count, false, true,
+                        (_owner, field.PropertyPath, group.Item), _countBox, styles, out int count, out _)
+                    || count == group.Count)
                     continue;
 
                 DataListEditing.SetCount(_serialized, field, group.Item, count);

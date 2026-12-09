@@ -57,6 +57,7 @@ namespace Base.DataHubPackage.Editor
         private const string CopyCommand = "Copy";
         private const string CopyItemFormat = "Copy Rows  ({0}+C)";
         private const string CsvExtension = "csv";
+        private const string DelayedCommitCommand = "DelayedControlShouldCommit";
         private const string DeleteCommand = "Delete";
         private const string DeleteLabel = "Delete";
         private const string DeleteTooltip = "Move the selected assets to the trash and take them out of every list. "
@@ -94,6 +95,7 @@ namespace Base.DataHubPackage.Editor
         private const string OverviewPath = "::Overview";
         private const string OverviewTitle = "Overview";
         private const string PageTooltip = "A custom page built for this project.";
+        private const int PanelHoldRepaints = 2;
         private const string PasteCommand = "Paste";
         private const string PasteItemFormat = "Paste into Table...  ({0}+V)";
         private const string PingItem = "Ping";
@@ -157,14 +159,17 @@ namespace Base.DataHubPackage.Editor
         private Object[] _bulkTargets;
         private DataCollections _collections;
         private EditorColumnDividers _dividers;
+        private bool _hadPanelFocus;
         private DataTableHooks _hooks;
         private DataAssetIndex _index;
         private Object[] _inspected;
         private float _inspectorWidth;
         private bool _isRenameRequested;
+        private bool _isSearchFocused;
         private bool _needsRebuild;
         private bool _needsRevalidate;
         private bool _needsViewSwap;
+        private int _panelHoldRepaints;
         private Object _pendingSelection;
         private DataHubRegistry _registry;
         private Object _replaceAsset;
@@ -225,8 +230,22 @@ namespace Base.DataHubPackage.Editor
                 return;
             }
 
+            // Read before the panes use the event, which turns it into a used one.
+            bool isTextCommit = Event.current.type == EventType.ExecuteCommand
+                && Event.current.commandName == DelayedCommitCommand;
+
+            // A click anywhere outside the cell text box writes the typed text first, before the click can select
+            // another row, swap the table or run a command.
+            if (Event.current.type == EventType.MouseDown)
+                _view?.CommitEditOnClick(GUIUtility.GUIToScreenPoint(Event.current.mousePosition), _validation);
+
+            // Read before the click can take the focus away, which happens before the text it held is written.
+            if (Event.current.type != EventType.Layout)
+                _hadPanelFocus = IsPanelFocused();
+
             HandleCommands();
             DrawPanes(new Rect(0f, 0f, position.width, position.height));
+            CountDownPanelHold(isTextCommit);
 
             // Outside every pane, so the boxes open at the window coordinates of the cell they belong to.
             if (Event.current.type != EventType.Repaint)
@@ -247,6 +266,9 @@ namespace Base.DataHubPackage.Editor
             // A button released outside the window never reports back, which would leave a drag hanging.
             _dividers?.Cancel();
             _view?.CancelDrag();
+
+            // Like any field of Unity, a cell that loses the focus keeps what was typed into it.
+            _view?.CommitEdit(_validation);
         }
 
         private void OnDisable()
@@ -256,6 +278,7 @@ namespace Base.DataHubPackage.Editor
             _recent?.Stop();
 
             // Plain C# objects, so a window torn down before it ever drew has real nulls here.
+            _view?.CommitEdit(_validation);
             _view?.Dispose();
             _sidePanel?.Dispose();
             _styles?.Dispose();
@@ -359,6 +382,7 @@ namespace Base.DataHubPackage.Editor
                 ClearFilter = ClearFilter,
                 Create = ShowNewMenu,
                 Rename = RequestRename,
+                Repaint = Repaint,
                 ShowColumnMenu = ShowColumnMenu,
                 ShowContextMenu = ShowRowMenu
             };
@@ -422,15 +446,84 @@ namespace Base.DataHubPackage.Editor
                     ? _tree.Selected?.Page
                     : null;
 
-            _inspected = _view?.SelectedAssets ?? Array.Empty<Object>();
-            _shownTab = panelTab;
+            Object[] selected = _view?.SelectedAssets ?? Array.Empty<Object>();
+
+            if (!IsPanelSwitchHeld(selected))
+            {
+                _inspected = selected;
+                _shownTab = panelTab;
+            }
 
             _actions.Clear();
-            DataButtonActions.Collect(_inspected, _actions);
+            DataButtonActions.Collect(selected, _actions);
+        }
+
+        private static bool HasSameAssets(Object[] first, Object[] second)
+        {
+            if (first.Length != second.Length)
+                return false;
+
+            for (int i = 0; i < first.Length; i++)
+            {
+                if (first[i] != second[i])
+                    return false;
+            }
+
+            return true;
+        }
+
+        // A field of the side panel that only writes on Enter writes when it loses the focus, by a command sent
+        // after the click that took the focus. If the panel showed other assets or another tab by then, Unity would
+        // write the text into the field that now has the same control ID. So the panel keeps showing what was typed
+        // into until that command came. A field that writes as it is typed gets a couple of repaints instead.
+        private bool IsPanelSwitchHeld(Object[] selected)
+        {
+            if (_panelHoldRepaints > 0)
+                return true;
+
+            if (HasSameAssets(selected, _inspected)
+                && panelTab == _shownTab)
+                return false;
+
+            if (!_hadPanelFocus
+                && !IsPanelFocused())
+                return false;
+
+            GUIUtility.keyboardControl = 0;
+            _panelHoldRepaints = PanelHoldRepaints;
+            Repaint();
+
+            return true;
+        }
+
+        // The search and the cell text box sit outside the side panel.
+        private bool IsPanelFocused() => GUIUtility.keyboardControl != 0
+            && !_isSearchFocused
+            && _view is not { IsEditing: true };
+
+        private void CountDownPanelHold(bool isTextCommit)
+        {
+            if (_panelHoldRepaints == 0)
+                return;
+
+            if (isTextCommit)
+            {
+                _panelHoldRepaints = 0;
+                Repaint();
+
+                return;
+            }
+
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            _panelHoldRepaints--;
+            Repaint();
         }
 
         private void SwapView()
         {
+            _view?.CommitEdit(_validation);
             _view?.Dispose();
             _view = null;
             _isOverviewShown = selectedPath == OverviewPath;
@@ -607,14 +700,19 @@ namespace Base.DataHubPackage.Editor
             Rect side = new(content.xMax, area.y, sideWidth, area.height);
 
             DataHubGui.Fill(area, DataHubStyles.ContentColor);
-            DrawSidebar(sidebar);
-            DrawContent(content);
+
+            // Unity matches a pending text commit or picker answer to its field by control ID. The table's picker
+            // and the side panel come first, so a scrollbar, chip or row drawn left of them never moves their IDs.
+            _isSearchFocused = false;
+            _view?.ReserveControls();
 
             if (hasSidePanel
                 && _sidePanel.Draw(side, _inspected, _shownTab, ref panelTab, _index, InspectedRow(), _pins,
                     _styles))
                 _needsRevalidate = true;
 
+            DrawSidebar(sidebar);
+            DrawContent(content);
             DrawHeaderLine(area);
             HandlePaneDividers(area, sidebar.xMax, side.x, hasSidePanel);
 
@@ -734,10 +832,14 @@ namespace Base.DataHubPackage.Editor
             }
         }
 
+        // A click in the tree changes its selection in the middle of the pass, so the page and its description come
+        // from the page this pass started with, which may no longer be the selected node.
         private void DrawPage(Rect area, Rect header)
         {
+            string description = _activePage.Description;
+
             DataHubGui.PaneTitle(header, _tree.SelectedParentPath() ?? OverviewEyebrow, _tree.Selected.Label,
-                _tree.Selected.Page.Description ?? PageTooltip, _styles, _tree.Selected.Page.Description);
+                description ?? PageTooltip, _styles, description);
 
             float padding = DataHubStyles.PanelPadding;
 
@@ -847,6 +949,7 @@ namespace Base.DataHubPackage.Editor
 
             GUI.SetNextControlName(SearchControlName);
             search = EditorSearchField.Draw(_styles, searchRect, search, SearchPrompt);
+            _isSearchFocused = GUI.GetNameOfFocusedControl() == SearchControlName;
 
             // The field has no tooltip of its own, and a label takes no clicks away from it.
             GUI.Label(searchRect, new GUIContent(string.Empty, string.Format(SearchTooltip, ActionKey)));
@@ -1409,7 +1512,7 @@ namespace Base.DataHubPackage.Editor
                 IDataCreateRule rule = _registry.FindCreateRule(asset.GetType());
 
                 if (_collections.IsMissingFrom(rule, asset, out _))
-                    _collections.Add(rule, asset);
+                    _collections.Add(rule, asset, isUndoable: true);
             }
 
             _needsRevalidate = true;

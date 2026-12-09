@@ -20,6 +20,7 @@ namespace Base.DataHubPackage.Editor.Compare
         private const string EyebrowText = "Compare";
         private const float FieldWidth = 180f;
         private const float HeaderHeight = 64f;
+        private const int MinRows = 2;
         private const float MinValueWidth = 140f;
         private const string OnlyDifferencesLabel = "Only differences";
         private const string OnlyDifferencesTooltip = "Hide the fields every selected asset has the same value in.";
@@ -66,8 +67,10 @@ namespace Base.DataHubPackage.Editor.Compare
 
         private void OnGUI()
         {
+            DropDeletedRows();
+
             // The columns and rows are not serialized, so a domain reload leaves nothing to compare.
-            if (_rows.Count == 0)
+            if (_rows.Count < MinRows)
             {
                 Close();
                 return;
@@ -77,10 +80,7 @@ namespace Base.DataHubPackage.Editor.Compare
             _styles.EnsureBuilt();
 
             foreach (DataRow row in _rows)
-            {
-                if (row.Asset != null)
-                    row.Serialized.UpdateIfRequiredOrScript();
-            }
+                row.Serialized.UpdateIfRequiredOrScript();
 
             Rect area = new(0f, 0f, position.width, position.height);
             DataHubGui.Fill(area, EditorPalette.Background);
@@ -110,6 +110,19 @@ namespace Base.DataHubPackage.Editor.Compare
             _styles?.Dispose();
         }
 #endregion
+
+        // An asset deleted since the window opened leaves the comparison, so no cell reads a destroyed asset.
+        private void DropDeletedRows()
+        {
+            for (int i = _rows.Count - 1; i >= 0; i--)
+            {
+                if (_rows[i].Asset != null)
+                    continue;
+
+                _rows[i].Dispose();
+                _rows.RemoveAt(i);
+            }
+        }
 
         private bool IsDifferent(DataColumn column)
         {

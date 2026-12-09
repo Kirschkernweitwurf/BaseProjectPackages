@@ -17,8 +17,10 @@ namespace Base.DataHubPackage.Editor.Sheets
     internal static class DataSheetValue
     {
         private const string AmbiguousFormat = "more than one {0} is called '{1}'";
+        private const string AmbiguousNumberFormat = "'{0}' could be a thousand or a decimal, write it with a dot";
         private const char Comma = ',';
         private const char Dot = '.';
+        private const int GroupDigits = 3;
         private const string KeySeparator = "/";
         private const string NotFoundFormat = "no {0} is called '{1}'";
         private const string NotNumberFormat = "'{0}' is not a number";
@@ -30,8 +32,10 @@ namespace Base.DataHubPackage.Editor.Sheets
         private const string PrefabFilter = "t:Prefab";
         private const string RoundTripFormat = "R";
         private const string TypeFilterFormat = "t:{0}";
+        private const char Zero = '0';
 
         private static readonly string[] NoWords = { "no", "false", "0", "" };
+        private static readonly char[] Signs = { '-', '+' };
         private static readonly string[] YesWords = { "yes", "true", "1", "x" };
 
         /// <summary>The cell as spreadsheet text.</summary>
@@ -68,28 +72,30 @@ namespace Base.DataHubPackage.Editor.Sheets
         {
             value = null;
             error = null;
-            text = text.Trim();
+
+            // A text keeps its spaces and line breaks, so a copy of the table pasted back changes nothing.
+            string trimmed = text.Trim();
 
             switch (property.propertyType)
             {
                 case SerializedPropertyType.Integer:
-                    return TryReadWhole(text, out value, out error);
+                    return TryReadWhole(trimmed, out value, out error);
 
                 case SerializedPropertyType.Float:
-                    return TryReadNumber(text, out value, out error);
+                    return TryReadNumber(trimmed, out value, out error);
 
                 case SerializedPropertyType.Boolean:
-                    return TryReadBool(text, out value, out error);
+                    return TryReadBool(trimmed, out value, out error);
 
                 case SerializedPropertyType.String:
                     value = text;
                     return true;
 
                 case SerializedPropertyType.Enum:
-                    return TryReadEnum(property, text, out value, out error);
+                    return TryReadEnum(property, trimmed, out value, out error);
 
                 case SerializedPropertyType.ObjectReference:
-                    return TryReadReference(column.FieldType, text, references, out value, out error);
+                    return TryReadReference(column.FieldType, trimmed, references, out value, out error);
 
                 default:
                     return false;
@@ -188,10 +194,34 @@ namespace Base.DataHubPackage.Editor.Sheets
             return false;
         }
 
+        // "1,000" is a thousand in an English sheet and one in a German one. A guess would change the value quietly.
+        private static bool IsAmbiguousNumber(string text)
+        {
+            int comma = text.IndexOf(Comma);
+
+            if (comma < 0
+                || comma != text.LastIndexOf(Comma)
+                || text.IndexOf(Dot) >= 0
+                || text.Length - comma - 1 != GroupDigits)
+                return false;
+
+            string whole = text.Substring(0, comma).TrimStart(Signs);
+
+            return whole.Length > 0
+                && whole.Length <= GroupDigits
+                && whole[0] != Zero;
+        }
+
         private static bool TryReadNumber(string text, out object value, out string error)
         {
             value = null;
             error = null;
+
+            if (IsAmbiguousNumber(text))
+            {
+                error = string.Format(AmbiguousNumberFormat, text);
+                return false;
+            }
 
             if (double.TryParse(NormalizeNumber(text), NumberStyles.Float, CultureInfo.InvariantCulture,
                     out double number))
@@ -296,8 +326,9 @@ namespace Base.DataHubPackage.Editor.Sheets
                 : string.Format(TypeFilterFormat, fieldType.Name);
 
             List<Object> matches = new();
+            string[] guids = AssetDatabase.FindAssets(filter);
 
-            foreach (string guid in AssetDatabase.FindAssets(filter))
+            foreach (string guid in guids)
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
 
@@ -310,6 +341,22 @@ namespace Base.DataHubPackage.Editor.Sheets
 
                 if (asset != null)
                     matches.Add(asset);
+            }
+
+            if (matches.Count > 0
+                || isComponent)
+                return matches;
+
+            // A sliced sprite or another sub-asset is exported under its own name, not its file's.
+            foreach (string guid in guids)
+            {
+                foreach (Object part in AssetDatabase.LoadAllAssetRepresentationsAtPath(
+                             AssetDatabase.GUIDToAssetPath(guid)))
+                {
+                    if (fieldType.IsInstanceOfType(part)
+                        && string.Equals(part.name, name, StringComparison.OrdinalIgnoreCase))
+                        matches.Add(part);
+                }
             }
 
             return matches;

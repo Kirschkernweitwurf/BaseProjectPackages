@@ -40,7 +40,8 @@ Not sure what something does? Hover it. Tooltips are kept to one short line.
 
 1. The hub opens on the **Overview**. Click a tile or a line in **Needs a look** to jump there, or pick a kind
    of data in the sidebar. Click the arrow next to a group to fold it.
-2. Click a cell to edit it. Numbers, text, yes or no and dropdowns all work right in the table.
+2. Click a cell to edit it. Numbers, text, yes or no and dropdowns all work right in the table. A number cell
+   takes a sum like `2*3` too. Press **Enter** or click anywhere else to keep what you typed.
 3. To change many rows at once, select them with Ctrl or Shift and edit one of their cells. Every selected row
    gets the new value.
 4. Things the table can't edit, like effect lists, are in the **Inspector** tab on the right.
@@ -73,6 +74,9 @@ Not sure what something does? Hover it. Tooltips are kept to one short line.
 | Ctrl+C | Copy the selected rows for a spreadsheet |
 | Ctrl+V | Paste rows from a spreadsheet, with a preview first |
 | Arrow keys, Home, End | Move the selection. Hold Shift to extend it. |
+| Enter | Keep what you typed into a cell |
+| Tab, Shift+Tab | Keep it and type into the next or previous cell of the row |
+| Escape | Drop what you typed into a cell |
 
 On a Mac use Cmd instead of Ctrl.
 
@@ -160,6 +164,10 @@ Hover the number to read what is wrong. The common ones:
 
 **Export CSV** and **Import CSV** do the same with a file. Columns the table can't edit are left alone.
 
+Numbers take a dot or a comma for decimals. A number like 1,000 could be a thousand or a decimal, so the preview
+lists it as unusable. Write 1000 or 1.0 instead. An asset reference is matched by its name, a sliced sprite by the
+name of its slice.
+
 Text columns that are text boxes in the table come back too. A text comes in before its translations, whatever the
 order of the sheet's columns, so a new text and its translation can arrive together. An empty cell leaves its text
 alone, so a sheet without the translations doesn't wipe them.
@@ -168,6 +176,8 @@ alone, so a sheet without the translations doesn't wipe them.
 
 - The hub updates on its own when assets change. The refresh button is rarely needed.
 - Drag a row by its name to drop the selected assets on a list, an object field or the Project window.
+- To pick another asset for an object cell, select the row and click the small circle at the end of the cell.
+  Click the rest of the cell to find the asset in the Project window.
 - Lists and some special fields show as read only text in the table. Edit asset lists in the Contents tab and
   everything else in the Inspector tab.
 - Some text columns of a project are text boxes, like the text of a localized string. Click a cell, type and hit

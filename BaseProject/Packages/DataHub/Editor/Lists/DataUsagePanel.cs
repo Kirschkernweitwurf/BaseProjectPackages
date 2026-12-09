@@ -24,6 +24,7 @@ namespace Base.DataHubPackage.Editor.Lists
         private const string NotInUseFormat = "Could also go into  ({0})";
         private const string NotInUseTooltip = "Decks and lists that could take them too. Press + to add one copy.";
 
+        private readonly DataCountBox _countBox = new();
         private readonly List<DataListUse> _inUse = new();
         private readonly List<DataListUse> _notInUse = new();
         private readonly Dictionary<Object, SerializedObject> _serialized = new();
@@ -246,11 +247,10 @@ namespace Base.DataHubPackage.Editor.Lists
                 return false;
 
             int count = CountAll(list, targets, out bool isMixed);
-            int wanted = DataListRowGui.DrawLayout(use.Owner, use.Field.Label, count, isMixed, false, styles,
-                out bool isStep);
 
-            if (wanted == count
-                && !isStep)
+            // The targets are part of the line, so a count typed for one selection never reaches another.
+            if (!DataListRowGui.DrawLayout(use.Owner, use.Field.Label, count, isMixed, false,
+                    (use.Owner, use.Field.PropertyPath, targets), _countBox, styles, out int wanted, out bool isStep))
                 return false;
 
             Apply(list.serializedObject, use.Field, targets, count, wanted, isStep);

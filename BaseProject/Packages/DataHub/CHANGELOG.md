@@ -6,6 +6,29 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Tab and Shift+Tab write a cell and move to the next or previous cell of the row.
+
+### Fixed
+
+- A value typed into a cell no longer lands in another cell after a click on another row, a scroll or a table
+  switch. The table now types into one text box that knows its cell. Dropdowns and the object picker write into
+  the cell they were opened from.
+- The side panel no longer writes text typed for one asset into the next one when the selection changes.
+- A count typed into a Contents or Used In line stays with its line when another line is removed. Used In minus
+  and typed counts work for assets whose lines hold different counts.
+- With a Problems or Warnings filter on, the selected row stays in the table while it gets fixed in the side panel.
+- Delete and Replace also find references that are not saved yet.
+- Replace treats a reference inside a list of structs, like the card of a deck entry, as the field it is and names
+  its list and line.
+- Undo after New or Duplicate no longer takes the new asset out of its collection while the file stays.
+- Escape in the object picker of a cell puts the old reference back.
+- A click in the tree no longer throws while the page changes.
+- The Compare window drops an asset deleted while it is open instead of throwing on every redraw.
+- Sheet imports keep the spaces and line breaks of a text, report a number like "1,000" that could be a thousand
+  or a decimal instead of reading it as 1 and find sprites and other sub-assets by their own name.
+
 ## [1.8.0] - 2026-12-02
 
 ### Added

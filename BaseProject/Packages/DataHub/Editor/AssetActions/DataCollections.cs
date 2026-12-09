@@ -82,17 +82,22 @@ namespace Base.DataHubPackage.Editor.AssetActions
         /// </summary>
         /// <param name="rule">The create rule of the asset, may be null.</param>
         /// <param name="asset">The asset to add.</param>
-        internal void Add(IDataCreateRule rule, Object asset)
+        /// <param name="isUndoable">
+        /// False for an asset that was just created. Its creation has no undo step, so an undo of the add alone
+        /// would leave the file out of its collection.
+        /// </param>
+        internal void Add(IDataCreateRule rule, Object asset, bool isUndoable)
         {
             Object collection = Find(rule);
 
             if (collection != null)
-                AddTo(collection, rule.CollectionListProperty, asset);
+                AddTo(collection, rule.CollectionListProperty, asset, isUndoable);
         }
 
         /// <summary>
         /// Adds <paramref name="copy"/> to every collection of <paramref name="rule"/> that lists
-        /// <paramref name="source"/>, so a copy joins the same pools as its original and no other.
+        /// <paramref name="source"/>, so a copy joins the same pools as its original and no other. Without an undo
+        /// step, like the copy itself.
         /// </summary>
         /// <param name="rule">The create rule of the asset, may be null.</param>
         /// <param name="source">The asset that was copied.</param>
@@ -108,7 +113,7 @@ namespace Base.DataHubPackage.Editor.AssetActions
 
                 if (members != null
                     && members.Contains(source))
-                    AddTo(collection, rule.CollectionListProperty, copy);
+                    AddTo(collection, rule.CollectionListProperty, copy, isUndoable: false);
             }
         }
 
@@ -164,7 +169,7 @@ namespace Base.DataHubPackage.Editor.AssetActions
             return collections;
         }
 
-        private void AddTo(Object collection, string listProperty, Object asset)
+        private void AddTo(Object collection, string listProperty, Object asset, bool isUndoable)
         {
             using SerializedObject serialized = new(collection);
             SerializedProperty list = serialized.FindProperty(listProperty);
@@ -177,7 +182,11 @@ namespace Base.DataHubPackage.Editor.AssetActions
 
             list.arraySize++;
             list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = asset;
-            serialized.ApplyModifiedProperties();
+
+            if (isUndoable)
+                serialized.ApplyModifiedProperties();
+            else
+                serialized.ApplyModifiedPropertiesWithoutUndo();
 
             _members.Remove(collection);
         }

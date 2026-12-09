@@ -22,7 +22,12 @@ namespace Base.DataHubPackage.Editor.Table
         private const string NoItemsText = "Empty";
         private const string NoneText = "None";
         private const string OneItemText = "1 entry";
+        private const float PickerButtonWidth = 19f;
+        private const string RoundTripFormat = "R";
         private const float ToggleSize = 14f;
+
+        private static readonly GUIContent Content = new();
+        private static readonly Vector2 ObjectIconSize = new(12f, 12f);
 
         /// <summary>The cell as text, for display, search and sorting.</summary>
         /// <param name="property">The property of the cell.</param>
@@ -53,69 +58,212 @@ namespace Base.DataHubPackage.Editor.Table
         }
 
         /// <summary>
-        /// Draws the cell as an editor control, or as plain text when it cannot be edited in a table cell.
+        /// Draws the cell. An editable cell looks like its field but stays a drawing without a control, so no
+        /// control ID moves when the selection or the scroll changes what the rows draw. The table handles the
+        /// clicks and edits text in its one <see cref="DataCellEditor"/>.
         /// </summary>
         /// <param name="cell">The cell rectangle, one line high.</param>
         /// <param name="property">The property of the cell.</param>
         /// <param name="column">The column, for its editability, field type and alignment.</param>
         /// <param name="isRowSelected">
-        /// True on a selected row, where an asset reference becomes a real picker. Elsewhere it stays text,
+        /// True on a selected row, where an asset reference looks like a real picker. Elsewhere it stays text,
         /// because a column of boxed pickers buries the names they hold.
         /// </param>
         /// <param name="styles">The built window styles.</param>
-        /// <returns>True when the user changed the value.</returns>
-        internal static bool Draw(Rect cell, SerializedProperty property, DataColumn column, bool isRowSelected,
+        internal static void DrawValue(Rect cell, SerializedProperty property, DataColumn column, bool isRowSelected,
             DataHubStyles styles)
         {
             if (!column.IsEditable)
             {
                 DrawReadOnly(cell, property, styles);
-                return false;
+                return;
             }
 
-            EditorGUI.BeginChangeCheck();
+            if (Event.current.type != EventType.Repaint)
+                return;
 
             switch (property.propertyType)
             {
                 case SerializedPropertyType.Integer:
-                    property.longValue = EditorGUI.DelayedIntField(cell, (int)property.longValue, styles.CellNumber);
-                    break;
-
-                // A float goes through the float field, or 0.3 would show as 0.300000011920929.
-                case SerializedPropertyType.Float when column.FieldType == typeof(float):
-                    property.floatValue = EditorGUI.DelayedFloatField(cell, property.floatValue, styles.CellNumber);
-                    break;
-
                 case SerializedPropertyType.Float:
-                    property.doubleValue = EditorGUI.DelayedDoubleField(cell, property.doubleValue, styles.CellNumber);
-                    break;
-
-                case SerializedPropertyType.Boolean:
-                    property.boolValue = EditorGUI.Toggle(CenterToggle(cell), property.boolValue);
+                    DrawBox(cell, EditText(property, column), styles.CellNumber);
                     break;
 
                 case SerializedPropertyType.String:
-                    property.stringValue = EditorGUI.DelayedTextField(cell, property.stringValue, styles.CellText);
+                    DrawBox(cell, property.stringValue, styles.CellText);
+                    break;
+
+                case SerializedPropertyType.Boolean:
+                    Rect toggle = ToggleRect(cell);
+                    EditorStyles.toggle.Draw(toggle, GUIContent.none, IsHovered(toggle), false, property.boolValue,
+                        false);
+
                     break;
 
                 case SerializedPropertyType.Enum:
-                    property.enumValueIndex = EditorGUI.Popup(cell, property.enumValueIndex,
-                        property.enumDisplayNames, styles.CellPopup);
-
+                    DrawBox(cell, EnumText(property), styles.CellPopup);
                     DrawDropdownArrow(cell, styles);
-
                     break;
 
                 case SerializedPropertyType.ObjectReference:
-                    DrawObject(cell, property, column.FieldType, isRowSelected, styles);
+                    DrawObject(cell, property.objectReferenceValue, column.FieldType, isRowSelected, styles);
                     break;
 
                 default:
                     DrawReadOnly(cell, property, styles);
                     break;
             }
+        }
 
-            return EditorGUI.EndChangeCheck();
+        /// <summary>Draws an editable text cell the way its text box looks before it is clicked.</summary>
+        /// <param name="cell">The cell rectangle, one line high.</param>
+        /// <param name="text">The text.</param>
+        /// <param name="style">The style of the box.</param>
+        internal static void DrawBox(Rect cell, string text, GUIStyle style)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            Content.text = text;
+            style.Draw(cell, Content, IsHovered(cell), false, false, false);
+        }
+
+        /// <summary>True when the cell's value is typed into the text box: numbers and text.</summary>
+        /// <param name="property">The property of the cell.</param>
+        /// <returns>True for a number or a string.</returns>
+        internal static bool IsTyped(SerializedProperty property) => property.propertyType
+            is SerializedPropertyType.Integer
+            or SerializedPropertyType.Float
+            or SerializedPropertyType.String;
+
+        /// <summary>
+        /// The value as the text box shows it. Numbers keep every digit, so a value nobody changed is never rounded
+        /// when the box closes.
+        /// </summary>
+        /// <param name="property">The property of the cell.</param>
+        /// <param name="column">The column, for the field type.</param>
+        /// <returns>The text.</returns>
+        internal static string EditText(SerializedProperty property, DataColumn column) => property.propertyType switch
+        {
+            SerializedPropertyType.Integer => property.longValue.ToString(CultureInfo.InvariantCulture),
+            SerializedPropertyType.Float when column.FieldType == typeof(float) => property.floatValue.ToString(
+                RoundTripFormat, CultureInfo.InvariantCulture),
+            SerializedPropertyType.Float => property.doubleValue.ToString(RoundTripFormat,
+                CultureInfo.InvariantCulture),
+            SerializedPropertyType.String => property.stringValue,
+            _ => Text(property)
+        };
+
+        /// <summary>
+        /// Writes typed text into the property. A number may be a sum like 2*3 and is held inside the field's
+        /// <c>[Min]</c> or <c>[Range]</c>, like the inspector does.
+        /// </summary>
+        /// <param name="property">The property of the cell.</param>
+        /// <param name="column">The column, for the field type and its limits.</param>
+        /// <param name="text">The typed text.</param>
+        /// <returns>False when the text is no number, so the value stays as it was.</returns>
+        internal static bool TryWrite(SerializedProperty property, DataColumn column, string text)
+        {
+            switch (property.propertyType)
+            {
+                case SerializedPropertyType.String:
+                    property.stringValue = text;
+                    return true;
+
+                case SerializedPropertyType.Integer:
+                    if (!ExpressionEvaluator.Evaluate(text, out long whole))
+                        return false;
+
+                    property.longValue = ClampWhole(whole, column);
+                    return true;
+
+                case SerializedPropertyType.Float when column.FieldType == typeof(float):
+                    if (!ExpressionEvaluator.Evaluate(text, out float single))
+                        return false;
+
+                    property.floatValue = (float)Clamp(single, column);
+                    return true;
+
+                case SerializedPropertyType.Float:
+                    if (!ExpressionEvaluator.Evaluate(text, out double number))
+                        return false;
+
+                    property.doubleValue = Clamp(number, column);
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Where the check box of a yes or no cell sits, for drawing and for the click.</summary>
+        /// <param name="cell">The cell rectangle, one line high.</param>
+        /// <returns>The check box.</returns>
+        internal static Rect ToggleRect(Rect cell) => new(cell.center.x - ToggleSize * 0.5f,
+            cell.center.y - ToggleSize * 0.5f, ToggleSize, ToggleSize);
+
+        /// <summary>Where the round picker button of an asset cell sits, for the drawing and the click.</summary>
+        /// <param name="cell">The cell rectangle, one line high.</param>
+        /// <returns>The button.</returns>
+        internal static Rect PickerRect(Rect cell) => new(cell.xMax - PickerButtonWidth, cell.y,
+            Mathf.Min(PickerButtonWidth, cell.width), cell.height);
+
+        /// <summary>Takes an asset dropped on the cell, the way an object field does.</summary>
+        /// <param name="cell">The cell rectangle.</param>
+        /// <param name="fieldType">The type the field holds.</param>
+        /// <param name="dropped">The asset to write, which can be a component of a dropped prefab.</param>
+        /// <returns>True on the drop of a fitting asset.</returns>
+        internal static bool TryTakeDrop(Rect cell, Type fieldType, out Object dropped)
+        {
+            dropped = null;
+            Event current = Event.current;
+
+            if (current.type != EventType.DragUpdated
+                && current.type != EventType.DragPerform)
+                return false;
+
+            if (!cell.Contains(current.mousePosition)
+                || DragAndDrop.objectReferences.Length != 1)
+                return false;
+
+            Object candidate = Fit(DragAndDrop.objectReferences[0], fieldType);
+
+            if (candidate == null)
+                return false;
+
+            DragAndDrop.visualMode = DragAndDropVisualMode.Link;
+
+            if (current.type == EventType.DragUpdated)
+            {
+                current.Use();
+                return false;
+            }
+
+            DragAndDrop.AcceptDrag();
+            current.Use();
+            dropped = candidate;
+
+            return true;
+        }
+
+        /// <summary>The asset as the field can hold it or null when it does not fit.</summary>
+        /// <param name="candidate">A dropped or picked asset.</param>
+        /// <param name="fieldType">The type the field holds.</param>
+        /// <returns>The asset or its component of the field's type. Null when neither fits.</returns>
+        internal static Object Fit(Object candidate, Type fieldType)
+        {
+            if (candidate == null)
+                return null;
+
+            if (fieldType.IsInstanceOfType(candidate))
+                return candidate;
+
+            // A prefab means the component on it, as in any object field.
+            if (candidate is GameObject gameObject
+                && typeof(Component).IsAssignableFrom(fieldType))
+                return gameObject.GetComponent(fieldType);
+
+            return null;
         }
 
         /// <summary>Writes the value of <paramref name="source"/> into <paramref name="target"/>.</summary>
@@ -220,9 +368,6 @@ namespace Base.DataHubPackage.Editor.Table
                 : ObjectNames.NicifyVariableName(value.GetType().Name);
         }
 
-        private static Rect CenterToggle(Rect cell) => new(cell.center.x - ToggleSize * 0.5f,
-            cell.center.y - ToggleSize * 0.5f, ToggleSize, ToggleSize);
-
         private static void DrawReadOnly(Rect cell, SerializedProperty property, DataHubStyles styles)
             => GUI.Label(cell, Text(property), styles.Detail);
 
@@ -235,73 +380,66 @@ namespace Base.DataHubPackage.Editor.Table
             GUI.Label(arrow, DropdownArrow, styles.Detail);
         }
 
-        private static void DrawObject(Rect cell, SerializedProperty property, Type fieldType, bool isRowSelected,
+        private static bool IsHovered(Rect rect) => rect.Contains(Event.current.mousePosition);
+
+        private static double Clamp(double value, DataColumn column)
+        {
+            if (column.MinValue.HasValue
+                && value < column.MinValue.Value)
+                return column.MinValue.Value;
+
+            if (column.MaxValue.HasValue
+                && value > column.MaxValue.Value)
+                return column.MaxValue.Value;
+
+            return value;
+        }
+
+        // An int field holds less than the long Unity hands out. A whole number limit rounds inwards.
+        private static long ClampWhole(long value, DataColumn column)
+        {
+            bool isInt = column.FieldType == typeof(int);
+            long min = isInt
+                ? int.MinValue
+                : long.MinValue;
+            long max = isInt
+                ? int.MaxValue
+                : long.MaxValue;
+
+            if (column.MinValue.HasValue)
+                min = Math.Max(min, (long)Math.Ceiling(column.MinValue.Value));
+
+            if (column.MaxValue.HasValue)
+                max = Math.Min(max, (long)Math.Floor(column.MaxValue.Value));
+
+            return Math.Min(Math.Max(value, min), max);
+        }
+
+        // On a selected row the cell looks like Unity's object field with its picker button. It stays a drawing,
+        // so selecting a row never changes the control IDs of the cells after it.
+        private static void DrawObject(Rect cell, Object value, Type fieldType, bool isRowSelected,
             DataHubStyles styles)
         {
             if (isRowSelected)
             {
-                property.objectReferenceValue = EditorGUI.ObjectField(cell, property.objectReferenceValue,
-                    fieldType, false);
+                Vector2 iconSize = EditorGUIUtility.GetIconSize();
+                EditorGUIUtility.SetIconSize(ObjectIconSize);
+
+                EditorStyles.objectField.Draw(cell, EditorGUIUtility.ObjectContent(value, fieldType), IsHovered(cell),
+                    false, false, false);
+
+                EditorGUIUtility.SetIconSize(iconSize);
+
+                Rect picker = PickerRect(cell);
+                styles.ObjectFieldButton.Draw(picker, GUIContent.none, IsHovered(picker), false, false, false);
 
                 return;
             }
-
-            Object value = property.objectReferenceValue;
 
             if (value == null)
                 GUI.Label(cell, NoneText, styles.Detail);
             else
                 DrawAssetName(cell, value, styles.Name, AssetDatabase.GetAssetPath(value));
-
-            // Dropping still works on a row that is not selected, the way it does on any object field.
-            if (TryTakeDrop(cell, fieldType, out Object dropped))
-                property.objectReferenceValue = dropped;
-        }
-
-        private static bool TryTakeDrop(Rect cell, Type fieldType, out Object dropped)
-        {
-            dropped = null;
-            Event current = Event.current;
-
-            if (current.type != EventType.DragUpdated
-                && current.type != EventType.DragPerform)
-                return false;
-
-            if (!cell.Contains(current.mousePosition)
-                || DragAndDrop.objectReferences.Length != 1)
-                return false;
-
-            Object candidate = Fit(DragAndDrop.objectReferences[0], fieldType);
-
-            if (candidate == null)
-                return false;
-
-            DragAndDrop.visualMode = DragAndDropVisualMode.Link;
-
-            if (current.type == EventType.DragUpdated)
-            {
-                current.Use();
-                return false;
-            }
-
-            DragAndDrop.AcceptDrag();
-            current.Use();
-            dropped = candidate;
-
-            return true;
-        }
-
-        // A prefab dropped on a component field means the component on it, as in any object field.
-        private static Object Fit(Object candidate, Type fieldType)
-        {
-            if (fieldType.IsInstanceOfType(candidate))
-                return candidate;
-
-            if (candidate is GameObject gameObject
-                && typeof(Component).IsAssignableFrom(fieldType))
-                return gameObject.GetComponent(fieldType);
-
-            return null;
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Base.DataHubPackage.Editor.Extensions;
 using Base.DataHubPackage.Editor.Validation;
 using Base.EditorUIPackage.Editor;
@@ -16,6 +17,12 @@ namespace Base.DataHubPackage.Editor.Table
     /// only the rows in view are drawn, so a few hundred assets stay responsive. The name and the check
     /// stay put while the other columns scroll sideways.
     /// </summary>
+    /// <remarks>
+    /// The rows hold no Unity controls. Unity matches a typed text, a popup choice or a picked asset to its
+    /// control by ID. Those IDs move whenever the selection or the scroll changes what the rows draw. So every
+    /// cell is a drawing. Each edit remembers its own row and column: the one text box, the menu of an enum cell
+    /// and the object picker.
+    /// </remarks>
     internal sealed class DataTableView
     {
         private const string AlsoWarningsFormat = "\n\nAlso worth a second look:\n{0}";
@@ -31,6 +38,9 @@ namespace Base.DataHubPackage.Editor.Table
         private const string NoMatchHint = "No row matches the search or filter.";
         private const string NoMatchMessage = "Nothing matches";
         private const int NoRow = -1;
+        private const string ObjectSelectorCanceledCommand = "ObjectSelectorCanceled";
+        private const string ObjectSelectorClosedCommand = "ObjectSelectorClosed";
+        private const string ObjectSelectorUpdatedCommand = "ObjectSelectorUpdated";
         private const float OkIconAlpha = 0.55f;
         private const string OkTooltip = "All good, nothing to fix here.";
         private const string PingTooltip = "Click to find this asset in the Project window.";
@@ -38,7 +48,15 @@ namespace Base.DataHubPackage.Editor.Table
         private const string WarningsTooltipFormat = "Worth a second look:\n{0}";
         private const float WheelStep = 20f;
 
+        private static readonly int PickerHint = typeof(DataTableView).FullName.GetHashCode();
+
+        // Unity only offers the picker as a generic method. A column knows its field type only at run time.
+        private static readonly MethodInfo ShowObjectPickerMethod = typeof(EditorGUIUtility).GetMethod(
+            nameof(EditorGUIUtility.ShowObjectPicker),
+            new[] { typeof(Object), typeof(bool), typeof(string), typeof(int) });
+
         private readonly DataTableColumns _columns;
+        private readonly DataCellEditor _editor = new();
         private readonly List<DataRow> _filtered = new();
         private readonly DataHubRegistry _registry;
         private readonly List<DataRow> _rows = new();
@@ -48,16 +66,26 @@ namespace Base.DataHubPackage.Editor.Table
 
         private int _anchorIndex = NoRow;
         private Rect _body;
+        private DataColumn _choiceColumn;
+        private int _choiceIndex;
+        private DataRow _choiceRow;
         private int _cursorIndex = NoRow;
         private DataRow _dragRow;
         private int _hoveredIndex = NoRow;
         private bool _isFitted;
+        private bool _isSelectionKept;
         private bool _needsFilter;
         private EDataRowFilter _filter;
+        private DataColumn _pickerColumn;
+        private int _pickerControlId;
+        private int _pickerId;
+        private DataRow _pickerRow;
+        private int _pickerUndoGroup;
         private Vector2 _scroll;
         private string _search = string.Empty;
         private Object[] _selectedAssets = Array.Empty<Object>();
         private float _viewHeight;
+        private float _viewWidth;
 
         /// <summary>Creates the view for one table entry.</summary>
         /// <param name="table">The table entry.</param>
@@ -77,6 +105,9 @@ namespace Base.DataHubPackage.Editor.Table
 
         /// <summary>The table entry this view shows.</summary>
         internal IDataTable Table { get; }
+
+        /// <summary>True while a cell is being typed into.</summary>
+        internal bool IsEditing => _editor.IsEditing;
 
         /// <summary>Number of assets of the type.</summary>
         internal int RowCount => _rows.Count;
@@ -137,6 +168,9 @@ namespace Base.DataHubPackage.Editor.Table
         internal void Rebuild(DataAssetIndex index, DataValidation validation)
         {
             HashSet<Object> selected = new(_selectedAssets);
+            Object editAsset = _editor.Row?.Asset;
+            Object pickerAsset = _pickerRow?.Asset;
+            Object choiceAsset = _choiceRow?.Asset;
 
             Dispose();
 
@@ -158,8 +192,65 @@ namespace Base.DataHubPackage.Editor.Table
                     _selection.Add(row);
             }
 
+            // An edit, a menu or a picker still open keeps its cell, which now sits in a new row of the same asset.
+            if (_editor.IsEditing)
+                MoveEdit(RowOf(editAsset));
+
+            _pickerRow = RowOf(pickerAsset);
+            _choiceRow = RowOf(choiceAsset);
+
             CountProblems();
             ApplyFilter();
+        }
+
+        /// <summary>
+        /// Writes the cell being typed into and ends the edit. Call before anything that replaces the rows or the
+        /// table and when the window loses the focus.
+        /// </summary>
+        /// <param name="validation">The checks to run after the edit.</param>
+        internal void CommitEdit(DataValidation validation)
+        {
+            if (!_editor.IsEditing)
+                return;
+
+            DataRow row = _editor.Row;
+            DataColumn column = _editor.Column;
+            string text = _editor.Text;
+            bool isChanged = _editor.IsChanged;
+
+            _editor.End();
+
+            if (!isChanged
+                || !IsLive(row))
+                return;
+
+            row.Serialized.Update();
+            SerializedProperty property = row.Serialized.FindProperty(column.PropertyPath);
+
+            if (property == null)
+                return;
+
+            if (column.Kind == EDataColumnKind.FieldText)
+            {
+                WriteFieldText(row, column, property, text, validation);
+                return;
+            }
+
+            // Text that is no number keeps the old value, like any number field.
+            if (!DataCell.TryWrite(property, column, text))
+                return;
+
+            ApplyEdit(row, column, property, validation);
+        }
+
+        /// <summary>Writes the cell being typed into when a click lands outside of its text box.</summary>
+        /// <param name="screenPoint">The click, in screen space.</param>
+        /// <param name="validation">The checks to run after the edit.</param>
+        internal void CommitEditOnClick(Vector2 screenPoint, DataValidation validation)
+        {
+            if (_editor.IsEditing
+                && !_editor.ScreenRect.Contains(screenPoint))
+                CommitEdit(validation);
         }
 
         /// <summary>Checks every row again, after an undo or an edit made outside the table.</summary>
@@ -171,9 +262,13 @@ namespace Base.DataHubPackage.Editor.Table
 
             CountProblems();
 
-            // The problem and warning filters depend on the result.
-            if (_filter != EDataRowFilter.All)
-                _needsFilter = true;
+            // The problem and warning filters depend on the result. A selected row stays though, so a fix typed into
+            // the side panel doesn't take away the row it is typed for. Only a change of the filter itself does.
+            if (_filter == EDataRowFilter.All)
+                return;
+
+            _needsFilter = true;
+            _isSelectionKept = true;
         }
 
         /// <summary>Sets the search text and the check filter. Applied on the next layout pass.</summary>
@@ -184,6 +279,7 @@ namespace Base.DataHubPackage.Editor.Table
             _search = search ?? string.Empty;
             _filter = filter;
             _needsFilter = true;
+            _isSelectionKept = false;
         }
 
         /// <summary>Keeps only the rows whose cell in <paramref name="column"/> is <paramref name="text"/>.</summary>
@@ -196,6 +292,7 @@ namespace Base.DataHubPackage.Editor.Table
 
             _valueFilters.Add((column, text));
             _needsFilter = true;
+            _isSelectionKept = false;
         }
 
         /// <summary>Drops one value filter.</summary>
@@ -208,6 +305,7 @@ namespace Base.DataHubPackage.Editor.Table
 
             _valueFilters.RemoveAt(index);
             _needsFilter = true;
+            _isSelectionKept = false;
         }
 
         /// <summary>Drops every value filter.</summary>
@@ -215,6 +313,7 @@ namespace Base.DataHubPackage.Editor.Table
         {
             _valueFilters.Clear();
             _needsFilter = true;
+            _isSelectionKept = false;
         }
 
         /// <summary>True when the column can be hidden. The name and the check always stay.</summary>
@@ -336,6 +435,12 @@ namespace Base.DataHubPackage.Editor.Table
         }
 
         /// <summary>
+        /// Takes the control ID the object picker answers to. Call in every pass, before any control whose count
+        /// can change, so the ID stays the same while the picker is open and no other control shares it.
+        /// </summary>
+        internal void ReserveControls() => _pickerControlId = GUIUtility.GetControlID(PickerHint, FocusType.Passive);
+
+        /// <summary>
         /// Draws the header and the visible rows, and handles editing and selection. Call outside any
         /// clip or area, so the rename box opens at the right place.
         /// </summary>
@@ -343,9 +448,17 @@ namespace Base.DataHubPackage.Editor.Table
         /// <param name="styles">The built window styles.</param>
         /// <param name="validation">The checks to run after an edit.</param>
         /// <param name="hooks">What the table asks the window to do.</param>
-        /// <returns>True when the selection changed.</returns>
+        /// <returns>True when the selection or a value changed, so the window draws again.</returns>
         internal bool Draw(Rect area, DataHubStyles styles, DataValidation validation, DataTableHooks hooks)
         {
+            bool isPicked = HandlePickerCommand(validation);
+            bool isChosen = ApplyChoice(validation);
+
+            // A filter or a hidden column can take the edited cell away, so its text is written first.
+            if (_editor.IsEditing
+                && !IsEditShown())
+                CommitEdit(validation);
+
             float headerHeight = DataTableHeader.Height(_columns);
 
             Rect header = new(area.x, area.y, area.width, headerHeight);
@@ -365,12 +478,12 @@ namespace Base.DataHubPackage.Editor.Table
             if (_filtered.Count == 0)
             {
                 DrawEmptyState(_body, styles, hooks);
-                return false;
+                return isPicked || isChosen;
             }
 
             bool isChanged = DrawBody(_body, styles, validation, hooks);
 
-            return HandleKeys(hooks) || isChanged;
+            return HandleKeys(hooks) || isChanged || isPicked || isChosen;
         }
 
         private static Rect LineRect(Rect cell) => new(cell.x,
@@ -488,12 +601,16 @@ namespace Base.DataHubPackage.Editor.Table
 
         private void ApplyFilter()
         {
+            bool isSelectionKept = _isSelectionKept;
+
             _needsFilter = false;
+            _isSelectionKept = false;
             _filtered.Clear();
 
             foreach (DataRow row in _rows)
             {
-                if (!PassesFilter(row, _filter))
+                if (!PassesFilter(row, _filter)
+                    && !(isSelectionKept && _selection.Contains(row)))
                     continue;
 
                 if (Matches(row))
@@ -541,16 +658,7 @@ namespace Base.DataHubPackage.Editor.Table
             _needsFilter = true;
         }
 
-        private bool IsShown(DataColumn column)
-        {
-            foreach (DataColumn shown in _columns.All)
-            {
-                if (shown == column)
-                    return true;
-            }
-
-            return false;
-        }
+        private bool IsShown(DataColumn column) => IndexOfColumn(column) >= 0;
 
         // An empty table offers to create the first asset, an empty result offers to clear the filter,
         // so the way out is right where the user is looking.
@@ -607,6 +715,7 @@ namespace Base.DataHubPackage.Editor.Table
             Vector2 view = VisibleSize(scrollArea.size, new Vector2(scrolledWidth, contentHeight));
 
             _viewHeight = view.y;
+            _viewWidth = view.x;
             _hoveredIndex = HoveredIndex(body, view.y);
 
             Rect frozenArea = new(body.x, body.y, frozen, view.y);
@@ -630,6 +739,11 @@ namespace Base.DataHubPackage.Editor.Table
 
             float gridHeight = Mathf.Min(view.y, contentHeight - _scroll.y);
             DrawGrid(false, _scroll.y, gridHeight);
+
+            // Over the rows and drawn in every pass, so the IDs of the controls after the table never move.
+            if (DrawEditor(styles, validation))
+                isChanged = true;
+
             GUI.EndScrollView();
 
             GUI.BeginClip(frozenArea);
@@ -725,14 +839,23 @@ namespace Base.DataHubPackage.Editor.Table
 
                 Rect cell = Inset(new Rect(left, rect.y, column.Width, rect.height));
 
-                DrawCell(cell, column, row, isSelected, styles, validation);
+                if (!isFrozenPart
+                    && HandleCellInput(cell, column, row, isSelected, visible, validation, hooks))
+                    isChanged = true;
+
+                // The text box draws this cell, over the rows.
+                if (_editor.Row == row
+                    && _editor.Column == column)
+                    continue;
+
+                DrawCell(cell, column, row, isSelected, styles);
             }
 
             return isChanged;
         }
 
-        private void DrawCell(Rect cell, DataColumn column, DataRow row, bool isSelected, DataHubStyles styles,
-            DataValidation validation)
+        private static void DrawCell(Rect cell, DataColumn column, DataRow row, bool isSelected,
+            DataHubStyles styles)
         {
             switch (column.Kind)
             {
@@ -752,11 +875,11 @@ namespace Base.DataHubPackage.Editor.Table
                     break;
 
                 case EDataColumnKind.Field:
-                    DrawField(cell, column, row, isSelected, styles, validation);
+                    DrawField(cell, column, row, isSelected, styles);
                     break;
 
-                case EDataColumnKind.FieldText when column.IsEditable:
-                    DrawFieldText(cell, column, row, styles, validation);
+                case EDataColumnKind.FieldText when IsEditableText(column, row):
+                    DataCell.DrawBox(LineRect(cell), row.CellText(column), styles.CellText);
                     break;
 
                 case EDataColumnKind.Computed:
@@ -777,8 +900,8 @@ namespace Base.DataHubPackage.Editor.Table
             GUI.Label(cell, new GUIContent(text, text), detail);
         }
 
-        private void DrawField(Rect cell, DataColumn column, DataRow row, bool isSelected, DataHubStyles styles,
-            DataValidation validation)
+        private static void DrawField(Rect cell, DataColumn column, DataRow row, bool isSelected,
+            DataHubStyles styles)
         {
             SerializedProperty property = row.Serialized.FindProperty(column.PropertyPath);
 
@@ -787,34 +910,49 @@ namespace Base.DataHubPackage.Editor.Table
             if (property == null)
                 return;
 
-            if (!DataCell.Draw(LineRect(cell), property, column, isSelected, styles))
-                return;
+            DataCell.DrawValue(LineRect(cell), property, column, isSelected, styles);
+        }
 
-            ApplyEdit(row, column, property, validation);
+        // A text column of the project that can write this row's text right now, like a localized string that
+        // already has a key.
+        private static bool IsEditableText(DataColumn column, DataRow row)
+        {
+            if (!column.IsEditable
+                || column.FieldText is not IDataEditableFieldText editor)
+                return false;
+
+            SerializedProperty property = row.Serialized.FindProperty(column.PropertyPath);
+
+            return property != null
+                && editor.CanEdit(property);
+        }
+
+        // A cell the text box can edit: a number field, a text field or an editable text column.
+        private static bool IsTyped(DataColumn column, DataRow row)
+        {
+            if (column.Kind == EDataColumnKind.FieldText)
+                return IsEditableText(column, row);
+
+            if (column.Kind != EDataColumnKind.Field
+                || !column.IsEditable)
+                return false;
+
+            SerializedProperty property = row.Serialized.FindProperty(column.PropertyPath);
+
+            return property != null
+                && DataCell.IsTyped(property);
         }
 
         // The extension writes the text and its undo step itself, often outside the asset, so the edit reaches
         // this row only and the row reads its asset again afterwards.
-        private void DrawFieldText(Rect cell, DataColumn column, DataRow row, DataHubStyles styles,
+        private void WriteFieldText(DataRow row, DataColumn column, SerializedProperty property, string text,
             DataValidation validation)
         {
             IDataEditableFieldText editor = (IDataEditableFieldText)column.FieldText;
-            SerializedProperty property = row.Serialized.FindProperty(column.PropertyPath);
-            if (property == null
-                || !editor.CanEdit(property))
-            {
-                DrawText(cell, column, row, styles);
-                return;
-            }
-
-            string text = row.CellText(column);
-            string typed = EditorGUI.DelayedTextField(LineRect(cell), text, styles.CellText);
-            if (typed == text)
-                return;
 
             try
             {
-                editor.SetText(property, typed);
+                editor.SetText(property, text);
             }
             catch (Exception exception)
             {
@@ -824,6 +962,358 @@ namespace Base.DataHubPackage.Editor.Table
             row.Serialized.Update();
             validation.Validate(row);
             CountProblems();
+        }
+
+        // A click or a drop on a cell of the scrolled part. Clicks with Shift or Ctrl only change the selection.
+        private bool HandleCellInput(Rect cell, DataColumn column, DataRow row, bool isSelected, Rect visible,
+            DataValidation validation, DataTableHooks hooks)
+        {
+            Event current = Event.current;
+
+            if (!column.IsEditable
+                || !cell.Contains(current.mousePosition)
+                || !visible.Contains(current.mousePosition))
+                return false;
+
+            if (column.Kind == EDataColumnKind.FieldText)
+            {
+                if (!IsClick(current)
+                    || !IsEditableText(column, row))
+                    return false;
+
+                BeginEdit(row, column, validation);
+                current.Use();
+
+                return true;
+            }
+
+            if (column.Kind != EDataColumnKind.Field)
+                return false;
+
+            SerializedProperty property = row.Serialized.FindProperty(column.PropertyPath);
+
+            if (property == null)
+                return false;
+
+            Rect line = LineRect(cell);
+
+            if (property.propertyType == SerializedPropertyType.ObjectReference
+                && DataCell.TryTakeDrop(line, column.FieldType, out Object dropped))
+            {
+                property.objectReferenceValue = dropped;
+                ApplyEdit(row, column, property, validation);
+
+                return true;
+            }
+
+            if (!IsClick(current))
+                return false;
+
+            switch (property.propertyType)
+            {
+                case SerializedPropertyType.Integer:
+                case SerializedPropertyType.Float:
+                case SerializedPropertyType.String:
+                    BeginEdit(row, column, validation);
+                    break;
+
+                case SerializedPropertyType.Boolean:
+                    if (!DataCell.ToggleRect(line).Contains(current.mousePosition))
+                        return false;
+
+                    property.boolValue = !property.boolValue;
+                    ApplyEdit(row, column, property, validation);
+
+                    break;
+
+                case SerializedPropertyType.Enum:
+                    ShowEnumMenu(line, row, column, property, hooks);
+                    break;
+
+                // Like Unity's object field: the round button picks, a click on the name finds the asset.
+                case SerializedPropertyType.ObjectReference when isSelected:
+                    if (DataCell.PickerRect(line).Contains(current.mousePosition))
+                        ShowObjectPicker(row, column, property);
+                    else if (property.objectReferenceValue != null)
+                        EditorGUIUtility.PingObject(property.objectReferenceValue);
+
+                    break;
+
+                default:
+                    return false;
+            }
+
+            current.Use();
+            return true;
+        }
+
+        private static bool IsClick(Event current) => current.type == EventType.MouseDown
+            && current.button == 0
+            && !current.shift
+            && !EditorGUI.actionKey;
+
+        private void BeginEdit(DataRow row, DataColumn column, DataValidation validation)
+        {
+            CommitEdit(validation);
+
+            SerializedProperty property = row.Serialized.FindProperty(column.PropertyPath);
+
+            if (property == null)
+                return;
+
+            string text = column.Kind == EDataColumnKind.FieldText
+                ? row.CellText(column)
+                : DataCell.EditText(property, column);
+
+            _editor.Begin(row, column, text);
+        }
+
+        // The menu answers outside the GUI pass, so its choice is kept with its cell and written on the next draw.
+        private void ShowEnumMenu(Rect cell, DataRow row, DataColumn column, SerializedProperty property,
+            DataTableHooks hooks)
+        {
+            string[] names = property.enumDisplayNames;
+            GUIContent[] options = new GUIContent[names.Length];
+
+            for (int i = 0; i < names.Length; i++)
+                options[i] = new GUIContent(names[i]);
+
+            EditorUtility.DisplayCustomMenu(cell, options, property.enumValueIndex, (_, _, selected) =>
+            {
+                _choiceRow = row;
+                _choiceColumn = column;
+                _choiceIndex = selected;
+
+                hooks.Repaint?.Invoke();
+            }, null);
+        }
+
+        // Written even when the row has the value already, so a choice also brings every other selected row along.
+        private bool ApplyChoice(DataValidation validation)
+        {
+            if (_choiceRow == null)
+                return false;
+
+            DataRow row = _choiceRow;
+            DataColumn column = _choiceColumn;
+
+            _choiceRow = null;
+            _choiceColumn = null;
+
+            if (!IsLive(row))
+                return false;
+
+            row.Serialized.Update();
+            SerializedProperty property = row.Serialized.FindProperty(column.PropertyPath);
+
+            if (property == null
+                || property.propertyType != SerializedPropertyType.Enum)
+                return false;
+
+            property.enumValueIndex = _choiceIndex;
+            ApplyEdit(row, column, property, validation);
+
+            return true;
+        }
+
+        private void ShowObjectPicker(DataRow row, DataColumn column, SerializedProperty property)
+        {
+            _pickerRow = row;
+            _pickerColumn = column;
+            _pickerId = _pickerControlId;
+
+            // Every pick lands in this group or a later one, so a cancel can take them all back.
+            Undo.IncrementCurrentGroup();
+            _pickerUndoGroup = Undo.GetCurrentGroup();
+
+            ShowObjectPickerMethod.MakeGenericMethod(column.FieldType).Invoke(null,
+                new object[] { property.objectReferenceValue, false, string.Empty, _pickerId });
+        }
+
+        // The picker reports by command, tagged with the ID it was opened with. It writes into the cell it was
+        // opened on. Its own undo on cancel only covers Unity's object fields, so the table takes its picks back.
+        private bool HandlePickerCommand(DataValidation validation)
+        {
+            Event current = Event.current;
+
+            if (_pickerRow == null
+                || current.type != EventType.ExecuteCommand
+                || EditorGUIUtility.GetObjectPickerControlID() != _pickerId)
+                return false;
+
+            switch (current.commandName)
+            {
+                case ObjectSelectorUpdatedCommand:
+                    ApplyPick(EditorGUIUtility.GetObjectPickerObject(), validation);
+                    break;
+
+                case ObjectSelectorClosedCommand:
+                    ApplyPick(EditorGUIUtility.GetObjectPickerObject(), validation);
+                    EndPick();
+                    break;
+
+                case ObjectSelectorCanceledCommand:
+                    Undo.RevertAllDownToGroup(_pickerUndoGroup);
+                    EndPick();
+                    Revalidate(validation);
+                    break;
+
+                default:
+                    return false;
+            }
+
+            current.Use();
+            return true;
+        }
+
+        private void ApplyPick(Object picked, DataValidation validation)
+        {
+            DataRow row = _pickerRow;
+            DataColumn column = _pickerColumn;
+
+            if (!IsLive(row))
+                return;
+
+            Object value = DataCell.Fit(picked, column.FieldType);
+
+            // An asset of another type is no answer. None clears the field.
+            if (picked != null
+                && value == null)
+                return;
+
+            row.Serialized.Update();
+            SerializedProperty property = row.Serialized.FindProperty(column.PropertyPath);
+
+            if (property == null
+                || property.objectReferenceValue == value)
+                return;
+
+            property.objectReferenceValue = value;
+            ApplyEdit(row, column, property, validation);
+        }
+
+        private void EndPick()
+        {
+            _pickerRow = null;
+            _pickerColumn = null;
+        }
+
+        // The text box over the edited cell or its idle stand-in, so the table draws the same controls either way.
+        private bool DrawEditor(DataHubStyles styles, DataValidation validation)
+        {
+            if (!_editor.IsEditing)
+            {
+                DataCellEditor.DrawIdle(styles.CellText);
+                return false;
+            }
+
+            DataRow row = _editor.Row;
+            DataColumn column = _editor.Column;
+            int index = _filtered.IndexOf(row);
+            int columnIndex = IndexOfColumn(column);
+
+            if (index < 0
+                || columnIndex < 0)
+            {
+                CommitEdit(validation);
+                DataCellEditor.DrawIdle(styles.CellText);
+
+                return true;
+            }
+
+            float rowHeight = EditorTableStyles.RowHeight;
+            Rect cell = LineRect(Inset(new Rect(_columns.Left(columnIndex) - _columns.FrozenWidth, index * rowHeight,
+                column.Width, rowHeight)));
+
+            GUIStyle style = column.Alignment == TextAnchor.MiddleRight
+                ? styles.CellNumber
+                : styles.CellText;
+
+            switch (_editor.Draw(cell, style))
+            {
+                case EDataTextBoxResult.Commit:
+                    CommitEdit(validation);
+                    return true;
+
+                case EDataTextBoxResult.Cancel:
+                    _editor.End();
+                    return true;
+
+                case EDataTextBoxResult.CommitNext:
+                    CommitAndMove(row, columnIndex, 1, validation);
+                    return true;
+
+                case EDataTextBoxResult.CommitPrevious:
+                    CommitAndMove(row, columnIndex, -1, validation);
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        // Tab writes the text and opens the next text cell of the row, like in a spreadsheet.
+        private void CommitAndMove(DataRow row, int columnIndex, int step, DataValidation validation)
+        {
+            CommitEdit(validation);
+
+            if (!IsLive(row))
+                return;
+
+            for (int i = columnIndex + step; i >= 0 && i < _columns.All.Count; i += step)
+            {
+                DataColumn column = _columns.All[i];
+
+                if (!IsTyped(column, row))
+                    continue;
+
+                BeginEdit(row, column, validation);
+                ScrollToColumn(i);
+
+                return;
+            }
+        }
+
+        private void ScrollToColumn(int index)
+        {
+            float left = _columns.Left(index) - _columns.FrozenWidth;
+            float right = left + _columns.All[index].Width;
+
+            if (left < _scroll.x)
+            {
+                _scroll.x = left;
+                return;
+            }
+
+            if (right > _scroll.x + _viewWidth)
+                _scroll.x = right - _viewWidth;
+        }
+
+        private bool IsEditShown() => _filtered.Contains(_editor.Row)
+            && IndexOfColumn(_editor.Column) >= 0;
+
+        private int IndexOfColumn(DataColumn column)
+        {
+            for (int i = 0; i < _columns.All.Count; i++)
+            {
+                if (_columns.All[i] == column)
+                    return i;
+            }
+
+            return NoRow;
+        }
+
+        // A row of the current rows whose asset still exists. A rebuild replaces every row object.
+        private bool IsLive(DataRow row) => row != null
+            && row.Asset != null
+            && _rows.Contains(row);
+
+        private void MoveEdit(DataRow row)
+        {
+            if (row == null)
+                _editor.End();
+            else
+                _editor.MoveTo(row);
         }
 
         // One line per column edge over the rows, not per cell, and none below the last row.

@@ -15,8 +15,6 @@ namespace Base.DataHubPackage.Editor
         private const string CardFailedFormat = "This card failed: {0}";
         private const float CardInset = 8f;
         private const float EyebrowHeight = 14f;
-        private const string MinusTooltip = "Take one copy of each selected asset out.";
-        private const string PlusTooltip = "Add one copy of each selected asset.";
         private const float SegmentInset = 2f;
         private const float SubtitleHeight = 16f;
         private const float TitleHeight = 24f;
@@ -247,47 +245,6 @@ namespace Base.DataHubPackage.Editor
             }
 
             return selected;
-        }
-
-        /// <summary>
-        /// Draws minus, a typed number and plus on one track, for how often an asset is in a list.
-        /// </summary>
-        /// <param name="area">The stepper area.</param>
-        /// <param name="count">The current count.</param>
-        /// <param name="isMixed">True when the selected assets have different counts.</param>
-        /// <param name="styles">The built window styles.</param>
-        /// <param name="isStep">
-        /// True when minus or plus was pressed rather than a number typed. With mixed counts a step means
-        /// one more or less of each, a typed number means exactly that many of each.
-        /// </param>
-        /// <returns>The count after this pass. The same value when nothing was pressed or typed.</returns>
-        internal static int Stepper(Rect area, int count, bool isMixed, DataHubStyles styles, out bool isStep)
-        {
-            isStep = true;
-
-            Background(area, styles.SegmentTrack);
-
-            float button = area.height;
-            Rect minus = new(area.x, area.y, button, area.height);
-            Rect plus = new(area.xMax - button, area.y, button, area.height);
-            Rect field = new(minus.xMax, area.y, plus.x - minus.xMax, area.height);
-
-            using (new EditorGUI.DisabledScope(count <= 0 && !isMixed))
-            {
-                if (IconButton(minus, DataHubIcons.Minus, MinusTooltip, styles))
-                    return count - 1;
-            }
-
-            if (IconButton(plus, DataHubIcons.New, PlusTooltip, styles))
-                return count + 1;
-
-            isStep = false;
-
-            EditorGUI.showMixedValue = isMixed;
-            int typed = EditorGUI.DelayedIntField(field, count, styles.StepperNumber);
-            EditorGUI.showMixedValue = false;
-
-            return typed;
         }
     }
 }

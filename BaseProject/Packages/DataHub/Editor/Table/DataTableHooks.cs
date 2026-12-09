@@ -15,6 +15,9 @@ namespace Base.DataHubPackage.Editor.Table
         /// <summary>Creates a new asset, from the button of an empty table.</summary>
         internal Action Create { get; set; }
 
+        /// <summary>Draws the window again, after a menu of a cell answered outside the GUI pass.</summary>
+        internal Action Repaint { get; set; }
+
         /// <summary>Renames the selected asset, after a double click on its name or F2.</summary>
         internal Action Rename { get; set; }
 
