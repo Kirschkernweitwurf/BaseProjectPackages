@@ -202,6 +202,7 @@ namespace Base.DataHubPackage.Editor
             Undo.undoRedoPerformed += OnUndoRedo;
 
             EnsureInitialized();
+            DataSaveWatcher.Saving += _usage.Forget;
             _recent.Start();
         }
 
@@ -276,6 +277,9 @@ namespace Base.DataHubPackage.Editor
             EditorApplication.projectChanged -= OnProjectChanged;
             Undo.undoRedoPerformed -= OnUndoRedo;
             _recent?.Stop();
+
+            if (_usage != null)
+                DataSaveWatcher.Saving -= _usage.Forget;
 
             // Plain C# objects, so a window torn down before it ever drew has real nulls here.
             _view?.CommitEdit(_validation);

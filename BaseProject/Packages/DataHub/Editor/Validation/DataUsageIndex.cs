@@ -11,7 +11,8 @@ namespace Base.DataHubPackage.Editor.Validation
     /// the saved dependency data, so a card added to a deck counts as used before the deck is saved. Scenes
     /// are read from the dependency data, once per rebuild, because they change rarely and are expensive to
     /// open. Collections and catalogs are left out, also on the way from a scene: every card is in its collection
-    /// and its catalog, which says nothing about whether it is played.
+    /// and its catalog, which says nothing about whether it is played. Reading an asset is the slow part and an edit
+    /// changes only one or a few, so an asset is read again only once its dirty count moved.
     /// </summary>
     internal sealed class DataUsageIndex
     {
@@ -19,6 +20,8 @@ namespace Base.DataHubPackage.Editor.Validation
         private readonly DataHubRegistry _registry;
 
         private const string ScenesFilter = "t:Scene";
+
+        private readonly Dictionary<string, (int Edits, List<Object> References)> _readOwners = new();
 
         private HashSet<string> _sceneDependencies;
         private HashSet<Object> _used;
@@ -35,11 +38,20 @@ namespace Base.DataHubPackage.Editor.Validation
         /// <summary>Forgets what the data assets hold, after an edit. Scenes are kept until the next rebuild.</summary>
         internal void Clear() => _used = null;
 
+        /// <summary>Forgets what the assets at <paramref name="paths"/> hold, before they are saved.</summary>
+        /// <param name="paths">The assets about to be saved.</param>
+        internal void Forget(string[] paths)
+        {
+            foreach (string path in paths)
+                _readOwners.Remove(path);
+        }
+
         /// <summary>Forgets everything, after the project changed on disk.</summary>
         internal void ClearAll()
         {
             _used = null;
             _sceneDependencies = null;
+            _readOwners.Clear();
         }
 
         /// <summary>True when another data asset that is not a collection refers to <paramref name="asset"/>.</summary>
@@ -66,10 +78,26 @@ namespace Base.DataHubPackage.Editor.Validation
                 Object owner = AssetDatabase.LoadMainAssetAtPath(entry.Path);
 
                 if (owner != null)
-                    CollectReferences(owner, used);
+                    used.UnionWith(ReferencesOf(owner, entry.Path));
             }
 
             return used;
+        }
+
+        // Every edit counts up the asset's dirty count, also one that is not saved yet or one undone. A save sets it
+        // back to zero, which is why a saved asset is forgotten.
+        private List<Object> ReferencesOf(Object owner, string path)
+        {
+            int edits = EditorUtility.GetDirtyCount(owner);
+
+            if (_readOwners.TryGetValue(path, out (int Edits, List<Object> References) known)
+                && known.Edits == edits)
+                return known.References;
+
+            List<Object> references = new();
+            CollectReferences(owner, references);
+            _readOwners[path] = (edits, references);
+            return references;
         }
 
         // Follows the scenes step by step and stops at a collection or a catalog: a scene that shows a catalog,
@@ -111,7 +139,7 @@ namespace Base.DataHubPackage.Editor.Validation
         private bool IsListType(Type type) => _registry.IsCollectionType(type)
             || _registry.IsCatalogType(type);
 
-        private static void CollectReferences(Object owner, HashSet<Object> used)
+        private static void CollectReferences(Object owner, List<Object> references)
         {
             using SerializedObject serialized = new(owner);
             SerializedProperty iterator = serialized.GetIterator();
@@ -126,7 +154,7 @@ namespace Base.DataHubPackage.Editor.Validation
                 // A reference to itself, like a card pointing at its own upgrade slot, is no use by others.
                 if (value != null
                     && value != owner)
-                    used.Add(value);
+                    references.Add(value);
             }
         }
     }

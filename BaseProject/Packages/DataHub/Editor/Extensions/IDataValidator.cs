@@ -10,7 +10,8 @@ namespace Base.DataHubPackage.Editor.Extensions
     /// </summary>
     /// <remarks>
     /// The validation attributes like <c>[Required]</c> are checked by the hub already. A validator is
-    /// for rules no attribute can express.
+    /// for rules no attribute can express. The hub runs it for every row of the shown table after every edit,
+    /// so a check that searches the project keeps what it found until the project changes.
     /// </remarks>
     public interface IDataValidator
     {

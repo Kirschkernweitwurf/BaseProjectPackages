@@ -40,4 +40,8 @@ What shows up in the window is declared by the project, one class per entry. The
 
 Keep every text a designer reads short: one plain sentence per tooltip or message, no repeated titles.
 
+A check runs for every row of the shown table after every edit. One that searches the project, like
+`AssetDatabase.FindAssets`, keeps what it found until `EditorApplication.projectChanged`. Otherwise every edit
+stalls the window.
+
 The README of the package has an example and the details of every action.

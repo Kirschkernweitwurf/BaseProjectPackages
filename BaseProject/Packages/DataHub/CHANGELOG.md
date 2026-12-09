@@ -24,6 +24,8 @@ All notable changes to this package are recorded here. The format follows
   its list and line.
 - Undo after New or Duplicate no longer takes the new asset out of its collection while the file stays.
 - Escape in the object picker of a cell puts the old reference back.
+- An edit no longer stalls the window for most of a second in a big project. The usage check reads only the
+  assets changed since its last run instead of every data asset.
 - A click in the tree no longer throws while the page changes.
 - The Compare window drops an asset deleted while it is open instead of throwing on every redraw.
 - Sheet imports keep the spaces and line breaks of a text, report a number like "1,000" that could be a thousand
