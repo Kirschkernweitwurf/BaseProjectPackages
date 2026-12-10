@@ -11,8 +11,9 @@ namespace Base.UIPackage.Effects
     /// text below it instead. Each graphic draws only while its side faces the eye, so a card can spin and show a
     /// back (a child with a <see cref="UIPerspectiveGraphic"/> marked as back side). The roll stays on the transform.
     /// A child's Pos Z sets its depth: a positive z sits behind the UI and shifts against it while it tilts, for a
-    /// parallax layer and still shows at its laid out size while flat. Graphics spawned later are picked up the next
-    /// time the tilt leaves rest.
+    /// parallax layer and still shows at its laid out size while flat. The graphics get their mesh hooks the first time
+    /// the tilt leaves rest, so UI that never tilts, like a card in a grid, carries none. Graphics spawned later are
+    /// picked up the next time the tilt leaves rest.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(RectTransform))]
@@ -88,11 +89,7 @@ namespace Base.UIPackage.Effects
             * Quaternion.AngleAxis(-_twist, Vector3.up);
 
 #region Unity Callbacks
-        private void Awake()
-        {
-            _rect = (RectTransform)transform;
-            CollectGraphics();
-        }
+        private void Awake() => _rect = (RectTransform)transform;
 
         // Meshes rebuild after LateUpdate, so a tilt set in any Update this frame is drawn this frame.
         private void LateUpdate()

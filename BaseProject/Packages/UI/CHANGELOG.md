@@ -13,6 +13,12 @@ Changes made before 1.4.2 were not recorded.
 - UI effects from a game project: `UISparkles` and `UIParticleField` for particles on screen-space UI, and
   `UIPerspective` with `UIPerspectiveGraphic` and `UIPerspectiveText` to tilt UI in 3D with real perspective.
 
+### Changed
+
+- `UIPerspective` adds the mesh hooks to its graphics the first time the UI leaves flat instead of in `Awake`. A
+  card face that never tilts, like one in a collection grid, no longer carries a hook component per graphic, which
+  made every such card cost about twice the components to spawn.
+
 ### Fixed
 
 - `UIPerspectiveText` no longer throws when TMP reports more vertices than the text's mesh holds.
