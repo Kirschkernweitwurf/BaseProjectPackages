@@ -56,6 +56,8 @@ Changes made before 2.1.4 were not recorded.
   links too wide for either side of the target stacks each link's panels below its picture. `TooltipView` gets
   **Link Template** and **Row**; with a row, a tooltip above its target lines up the bottoms of its cards, so nothing
   taller than the main card hangs down onto the target.
+- `MenuManager.GetOpenMenus(list)` fills a list with every open menu, so code that looks at all of them needs no
+  scene search.
 
 ### Changed
 

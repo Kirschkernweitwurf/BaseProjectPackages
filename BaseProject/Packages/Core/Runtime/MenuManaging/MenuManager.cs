@@ -239,6 +239,29 @@ namespace Base.CorePackage.MenuManaging
         }
 
         /// <summary>
+        /// Fills <paramref name="menus"/> with every open menu, in no set order. Like <see cref="TopMenu"/>, a menu
+        /// stops counting as soon as its close starts. Cheaper than a scene search, which costs more with every object
+        /// in the open scenes.
+        /// </summary>
+        /// <param name="menus">Cleared first, then filled. Reuse one list to keep it free of allocations.</param>
+        public void GetOpenMenus(List<Menu> menus)
+        {
+            if (menus == null)
+            {
+                CustomLogger.LogError("Cannot list open menus: the list is null.", this);
+                return;
+            }
+
+            menus.Clear();
+            foreach (TrackedItem<Menu> tracked in _menuPriorityTracker.TrackedItems)
+            {
+                if (tracked != null
+                    && tracked.Item != null)
+                    menus.Add(tracked.Item);
+            }
+        }
+
+        /// <summary>
         /// Whether <paramref name="component"/> belongs to the screen on top, so its input shortcuts may act. A
         /// component belongs to the nearest menu above it, and a tab belongs to the screen of the menu that holds it.
         /// Outside any menu it belongs to the scene, which is on top while no menu is open.

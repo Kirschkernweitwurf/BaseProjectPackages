@@ -31,7 +31,7 @@ The service that keeps track of every menu, opens and closes them by identifier,
 ## Good to know
 
 - Every Menu registers with it on start. Without it, menus cannot open.
-- **On top** (`TopMenu`): the open menu with the highest priority; between equal priorities the one opened last. A menu stops counting the moment its close starts, so focus and Back move on while it fades out. `TopMenuChanged` fires on every change.
+- **On top** (`TopMenu`): the open menu with the highest priority; between equal priorities the one opened last. A menu stops counting the moment its close starts, so focus and Back move on while it fades out. `TopMenuChanged` fires on every change. `GetOpenMenus(list)` fills a list with every open menu, the same ones the top is picked from, without a scene search.
 - **Screens:** a tab opened by a [Menu Group Module](Menu%20Group%20Module.md) is *embedded* in the menu that holds it, so the two count as one screen. `IsOnTop(component)` tells whether a component's screen is on top: the nearest menu above it, or the scene while no menu is open. Use it for every input shortcut instead of checking menus yourself. `IsScreenOnTop(menu)` is the same for code that already knows its menu.
 - **Back goes to exactly one receiver**, the first of:
   1. the newest claim on the top screen,
