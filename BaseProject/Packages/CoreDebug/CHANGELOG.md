@@ -20,6 +20,12 @@ All notable changes to this package are recorded here. The format follows
 - `autorun.disable` and `autorun.enable` cheat commands switch an auto-run entry off and on without removing it.
 - The cheat console keeps its typed command history per machine (PlayerPrefs) across play sessions and editor
   restarts, capped at the last 50 commands. A command typed twice in a row is kept once. `history.clear` forgets it.
+- `CheatConsoleView.OpenConsole`: the console that is open right now, for tools that check it every frame.
+
+### Fixed
+
+- The editor's cheat console shortcut guard no longer searches the scenes on every editor frame in play mode. In a
+  game with tens of thousands of objects that search cost about 5 ms per frame.
 
 ## [1.5.0] - 2026-10-28
 

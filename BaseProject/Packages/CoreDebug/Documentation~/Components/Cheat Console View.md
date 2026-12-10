@@ -20,6 +20,7 @@ The visible part of the cheat console: the input field, the output log and the l
 ## How to use it
 
 1. Put it on the cheat console panel together with a **Cheat Console Controller**.
+2. Code that checks the console every frame, like an editor tool, reads `CheatConsoleView.OpenConsole`: the console open right now, or none. A scene search there would cost more with every object in the scenes.
 
 ## Fields
 

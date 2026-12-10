@@ -1,7 +1,6 @@
 using System.Reflection;
 using Base.CoreDebugPackage.DebugMenu.CheatConsole;
 using UnityEditor;
-using UnityEngine;
 
 namespace Base.CoreDebugPackage.Editor.CheatConsole
 {
@@ -24,7 +23,6 @@ namespace Base.CoreDebugPackage.Editor.CheatConsole
             .GetType(IntegrationType)
             ?.GetProperty(IgnoreProperty, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
 
-        private static CheatConsoleView _view;
         private static bool _isGuarding;
         private static bool _wasIgnoring;
 
@@ -53,7 +51,6 @@ namespace Base.CoreDebugPackage.Editor.CheatConsole
 
             EditorApplication.update -= OnUpdate;
             SetGuarding(false);
-            _view = null;
         }
 
         private static void Watch()
@@ -66,13 +63,12 @@ namespace Base.CoreDebugPackage.Editor.CheatConsole
         private static void OnUpdate() => SetGuarding(EditorApplication.isPlayingOrWillChangePlaymode
             && IsTyping());
 
+        // Typing needs the console open, and an open console registers itself, so no scene search runs per frame.
         private static bool IsTyping()
         {
-            if (_view == null)
-                _view = Object.FindAnyObjectByType<CheatConsoleView>();
-
-            return _view != null
-                && _view.InputField.isFocused;
+            CheatConsoleView view = CheatConsoleView.OpenConsole;
+            return view != null
+                && view.InputField.isFocused;
         }
 
         private static void SetGuarding(bool isGuarding)

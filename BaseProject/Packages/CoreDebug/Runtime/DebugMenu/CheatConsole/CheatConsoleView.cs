@@ -44,6 +44,12 @@ namespace Base.CoreDebugPackage.DebugMenu.CheatConsole
 
         private HashSetObjectPool<TMP_Text> _suggestionPool;
 
+        /// <summary>
+        /// The console that is open right now, or <c>null</c>. Editor tools that check it every frame read it here,
+        /// since a scene search costs more with every object in the open scenes.
+        /// </summary>
+        public static CheatConsoleView OpenConsole { get; private set; }
+
 #region Unity Callbacks
         protected override void Awake()
         {
@@ -52,18 +58,30 @@ namespace Base.CoreDebugPackage.DebugMenu.CheatConsole
             _suggestionPool = new HashSetObjectPool<TMP_Text>(suggestionPrefab, suggestionParent, ResetSuggestion);
             InputField.onValidateInput = SkipShortcutLetter;
         }
+
+        protected override void OnDestroy()
+        {
+            base.OnDestroy();
+
+            if (OpenConsole == this)
+                OpenConsole = null;
+        }
 #endregion
 
         protected override void OnOpened()
         {
             base.OnOpened();
 
+            OpenConsole = this;
             FocusInput();
         }
 
         protected override void OnClosed()
         {
             base.OnClosed();
+
+            if (OpenConsole == this)
+                OpenConsole = null;
 
             SetInputText(string.Empty);
         }
@@ -169,6 +187,10 @@ namespace Base.CoreDebugPackage.DebugMenu.CheatConsole
             logText.text = string.Empty;
             scrollRect.verticalNormalizedPosition = 1f;
         }
+
+        // Domain reload may be off, so a console from the last play session must not count as open.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOpenConsole() => OpenConsole = null;
 
         private static string GetPrefix(ECheatConsoleMessageType messageType) => messageType switch
         {
