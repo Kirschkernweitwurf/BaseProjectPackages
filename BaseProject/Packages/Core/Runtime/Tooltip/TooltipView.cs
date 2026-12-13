@@ -107,8 +107,8 @@ namespace Base.CorePackage.Tooltip
         [Required] [SerializeField] private TooltipPanel panelTemplate;
 
         [Tooltip("Header of the card, filled from the tooltip's source: what the panels explain. A tooltip with one "
-            + "titled entry and no source shows that title here and only its text below. Optional: without it every "
-            + "entry is a panel of its own.")]
+            + "titled entry and no source shows that title here and only its text below, when the entry has an icon "
+            + "or no text. Optional: without it every entry is a panel of its own.")]
         [SerializeField] private TooltipPanel sourcePanel;
 
         [Tooltip("Second card beside the main one for entries marked Is Aside, like the terms a pinned tooltip "
@@ -381,9 +381,9 @@ namespace Base.CorePackage.Tooltip
         }
 
         /// <summary>
-        /// Lists the entries to show as panels and returns the header. With a header, a lone titled entry names
-        /// itself: its title, icon and eyebrow go into the header and only its text stays below. Hints don't count,
-        /// so a description with a hint after it still names the tooltip.
+        /// Lists the entries to show as panels and returns the header. With a header, a lone titled entry with an
+        /// icon or without a text names itself: its title, icon and eyebrow go into the header and only its text stays
+        /// below. Hints don't count, so a description with a hint after it still names the tooltip.
         /// </summary>
         private TooltipEntry? CollectShownEntries(TooltipData data)
         {
@@ -406,8 +406,14 @@ namespace Base.CorePackage.Tooltip
                 || string.IsNullOrEmpty(_shownEntries[loneIndex].Title))
                 return data.Source;
 
-            // A lone title without a text, like the name of a card whose tooltip only shows links, is just the header.
+            // A lone title with a text and no icon stays one panel: it already heads its text, and as a header it sat
+            // a header's and a panel's padding away from it instead of a line.
             TooltipEntry lone = _shownEntries[loneIndex];
+            if (!string.IsNullOrEmpty(lone.Body)
+                && lone.Icon == null)
+                return null;
+
+            // A lone title without a text, like the name of a card whose tooltip only shows links, is just the header.
             if (string.IsNullOrEmpty(lone.Body))
                 _shownEntries.RemoveAt(loneIndex);
             else

@@ -87,6 +87,10 @@ Changes made before 2.1.4 were not recorded.
 
 ### Fixed
 
+- A tooltip with one titled entry and no icon stays one panel instead of moving its title into the **Source Panel**
+  header. As a header the title sat a header's and a panel's padding above its text, far more than in any other
+  panel. A lone entry with an icon or without a text still names the tooltip in the header.
+
 - `TooltipView` waits until its target rests before it picks a side and a spot, then keeps both: a tooltip above a
   card that was still rising switched to beside it, or to its other side, halfway through. New **Settle Speed** and
   **Max Settle Wait** fields set when a target counts as resting and how long a tooltip waits at most. A tooltip above
