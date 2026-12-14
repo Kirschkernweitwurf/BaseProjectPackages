@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-14
+
 ### Changed
 
 - A dropdown in the table leaves out enum members marked `[HideInInspector]`, so a value only code may set, like a
