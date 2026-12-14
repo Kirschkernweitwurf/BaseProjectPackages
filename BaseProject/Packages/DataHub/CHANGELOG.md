@@ -13,6 +13,7 @@ All notable changes to this package are recorded here. The format follows
   asset they reach changed.
 - Moving the mouse over the table or scrolling it costs about half as much. Cells are only worked out when they
   are painted, each row reads its asset once per pass and the columns are placed in one sweep per row.
+- The Used In tab reads each deck and list once per pass instead of on every event.
 
 ## [1.9.0] - 2026-12-09
 

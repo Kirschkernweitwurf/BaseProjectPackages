@@ -185,6 +185,9 @@ namespace Base.DataHubPackage.Editor.Lists
                 if (use.Owner == null)
                     continue;
 
+                // Read once per pass, here: every event comes after a layout. Reading every list in full on every
+                // event made the tab slow.
+                SerializedOf(use.Owner).Update();
                 SerializedProperty list = ListOf(use);
 
                 if (list == null)
@@ -200,18 +203,19 @@ namespace Base.DataHubPackage.Editor.Lists
             }
         }
 
-        private SerializedProperty ListOf(DataListUse use)
+        private SerializedObject SerializedOf(Object owner)
         {
-            if (!_serialized.TryGetValue(use.Owner, out SerializedObject serialized))
-            {
-                serialized = new SerializedObject(use.Owner);
-                _serialized.Add(use.Owner, serialized);
-            }
+            if (_serialized.TryGetValue(owner, out SerializedObject serialized))
+                return serialized;
 
-            serialized.Update();
+            serialized = new SerializedObject(owner);
+            _serialized.Add(owner, serialized);
 
-            return serialized.FindProperty(use.Field.PropertyPath);
+            return serialized;
         }
+
+        private SerializedProperty ListOf(DataListUse use)
+            => SerializedOf(use.Owner).FindProperty(use.Field.PropertyPath);
 
         private bool DrawSection(string format, string tooltip, List<DataListUse> uses, Object[] targets,
             DataHubStyles styles)
