@@ -56,6 +56,14 @@ namespace Base.DataHubPackage.Editor
                 second.HeaderSuffix ?? string.Empty));
         }
 
+        /// <summary>Hands every preview the way to redraw the window it is drawn in.</summary>
+        /// <param name="repaint">Redraws the window.</param>
+        internal void SetRepaint(Action repaint)
+        {
+            foreach (IDataPreview preview in _previews)
+                preview.SetRepaint(repaint);
+        }
+
         /// <summary>
         /// Disposes every extension that holds something to release, like the preview scene of a card preview.
         /// Call when the window closes.

@@ -26,5 +26,14 @@ namespace Base.DataHubPackage.Editor.Extensions
         /// <summary>Draws the preview with GUILayout. The hub draws the title and the card around it.</summary>
         /// <param name="asset">The selected asset, always of <see cref="TargetType"/>.</param>
         void Draw(Object asset);
+
+        /// <summary>
+        /// Hands the preview a way to redraw the hub, for a preview that finishes its picture between frames, like a
+        /// render in a preview scene. The hub calls it once, right after it creates the preview.
+        /// </summary>
+        /// <param name="repaint">Redraws the hub window the preview is drawn in.</param>
+        void SetRepaint(Action repaint)
+        {
+        }
     }
 }

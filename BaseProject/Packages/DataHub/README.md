@@ -46,7 +46,7 @@ All in `Base.DataHubPackage.Editor.Extensions`. Each implementation needs a para
 | `IDataCreateRule` | Folder, start name and collection list for new assets of a type. The most specific rule wins. Override `NeedsCollection` for assets that may stay out of the collection, and `IsPool` for a random pool that assets used elsewhere may stay out of. |
 | `IDataHubPage` | A whole custom page in the tree, drawn with GUILayout. |
 | `IDataSummary` | A live summary of an asset at the top of its Contents tab, drawn with GUILayout inside a card the hub provides. |
-| `IDataPreview` | A card in the Preview tab, drawn with GUILayout inside a card the hub provides, like a rendered card face. Types without one get Unity's asset preview. Implement `IDisposable` to release a preview scene; the hub disposes it when the window closes. |
+| `IDataPreview` | A card in the Preview tab, drawn with GUILayout inside a card the hub provides, like a rendered card face. Types without one get Unity's asset preview. Implement `IDisposable` to release a preview scene; the hub disposes it when the window closes. A picture rendered between frames calls the action from `SetRepaint` when it is ready, which redraws only the hub. |
 | `IDataUsageCheck` | Assets of a type that nothing uses yet get an amber warning. Collections and catalogs do not count as use, other data assets and saved scenes do. |
 | `IDataCatalog` | A type whose assets list every asset of a kind, like a save catalog or a collection book. Being listed there does not count as use. |
 

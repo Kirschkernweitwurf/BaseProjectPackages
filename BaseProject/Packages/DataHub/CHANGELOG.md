@@ -6,6 +6,11 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `IDataPreview.SetRepaint` hands a preview a way to redraw only the hub, for a picture that renders between
+  frames. Without it such a preview had to redraw every open window.
+
 ### Fixed
 
 - The Used In tab draws only the lines in view. For a card that fits into 76 lists it repainted in about 20 ms and

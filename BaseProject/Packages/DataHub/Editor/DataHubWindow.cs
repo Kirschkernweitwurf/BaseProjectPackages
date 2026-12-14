@@ -371,6 +371,7 @@ namespace Base.DataHubPackage.Editor
                 return;
 
             _registry = new DataHubRegistry();
+            _registry.SetRepaint(Repaint);
             _index = new DataAssetIndex();
             _collections = new DataCollections(_index);
             _usage = new DataUsageIndex(_index, _registry);
