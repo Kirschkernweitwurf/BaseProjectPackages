@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-14
+
 ### Fixed
 
 - A save, an import or another change to the project no longer stalls the window for most of a second. The usage
