@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-14
+
 ### Fixed
 
 - A dropdown cell in the table shows the same clean rounded box on hover as a text cell. Its box took the border
