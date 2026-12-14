@@ -806,11 +806,14 @@ namespace Base.DataHubPackage.Editor.Table
             if (row.Asset == null)
                 return false;
 
-            // Once per row, and the scrolled part is drawn first.
-            if (!isFrozenPart)
+            // Once per row and pass, and the scrolled part is drawn first. Every event comes after a layout, which
+            // reads the asset for all of them: a script asset is read in full on every call.
+            if (!isFrozenPart
+                && Event.current.type == EventType.Layout)
                 row.Serialized.UpdateIfRequiredOrScript();
 
             bool isSelected = _selection.Contains(row);
+            bool isRepaint = Event.current.type == EventType.Repaint;
 
             EditorRows.DrawRowBackground(rect, index, index == _hoveredIndex, isSelected);
 
@@ -824,13 +827,17 @@ namespace Base.DataHubPackage.Editor.Table
                 ? 0f
                 : _columns.FrozenWidth;
 
+            // Summed along the way: asking the columns for each start adds up every width before it, per cell and row.
+            float start = 0f;
+
             for (int i = 0; i < _columns.All.Count; i++)
             {
+                DataColumn column = _columns.All[i];
+                float left = start - shift;
+                start += column.Width;
+
                 if (DataTableColumns.IsFrozen(i) != isFrozenPart)
                     continue;
-
-                DataColumn column = _columns.All[i];
-                float left = _columns.Left(i) - shift;
 
                 // Columns scrolled out of view sideways are skipped like rows below the fold.
                 if (left + column.Width < visible.x
@@ -843,9 +850,11 @@ namespace Base.DataHubPackage.Editor.Table
                     && HandleCellInput(cell, column, row, isSelected, visible, validation, hooks))
                     isChanged = true;
 
-                // The text box draws this cell, over the rows.
-                if (_editor.Row == row
-                    && _editor.Column == column)
+                // A cell only paints and holds no control, so the other events skip its texts and lookups. The text
+                // box draws the edited cell, over the rows.
+                if (!isRepaint
+                    || (_editor.Row == row
+                        && _editor.Column == column))
                     continue;
 
                 DrawCell(cell, column, row, isSelected, styles);

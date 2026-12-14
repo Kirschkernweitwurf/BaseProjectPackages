@@ -11,6 +11,8 @@ All notable changes to this package are recorded here. The format follows
 - A save, an import or another change to the project no longer stalls the window for most of a second. The usage
   check reads again only the assets that changed on disk and follows the scenes again only when one of them or an
   asset they reach changed.
+- Moving the mouse over the table or scrolling it costs about half as much. Cells are only worked out when they
+  are painted, each row reads its asset once per pass and the columns are placed in one sweep per row.
 
 ## [1.9.0] - 2026-12-09
 
