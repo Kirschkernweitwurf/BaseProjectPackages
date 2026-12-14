@@ -6,6 +6,11 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- A field with a `[Label]` takes it as its column title and as its name in the Used In lists, like in the inspector,
+  so a field named after code can read as the designer knows it.
+
 ## [1.11.0] - 2026-12-14
 
 ### Changed

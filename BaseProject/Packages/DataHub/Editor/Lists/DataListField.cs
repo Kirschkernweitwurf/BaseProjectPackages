@@ -53,7 +53,7 @@ namespace Base.DataHubPackage.Editor.Lists
                     || Attribute.IsDefined(field, typeof(SerializeReference)))
                     continue;
 
-                lists.Add(new DataListField(field.Name, DataColumnLabel.Clean(field.Name), element));
+                lists.Add(new DataListField(field.Name, DataColumnLabel.Of(field), element));
             }
 
             Cache.Add(ownerType, lists);

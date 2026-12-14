@@ -20,7 +20,7 @@ The package knows nothing about any game. A project declares what shows up throu
 `Tools > Base Packages > Data Hub`
 
 - **Type tree** on the left: every registered table and page, nested by path and foldable, with the asset count of each table.
-- **Table** in the middle: one row per asset, one column per serialized field. Nested serializable structs are flattened into one column per field, with the struct name above them. Auto-properties with `[field: SerializeField]` get clean titles. Sort by clicking a header, resize by dragging its edge, search names and values, filter to problems only. The name and check columns stay in place while the rest scrolls sideways.
+- **Table** in the middle: one row per asset, one column per serialized field. Nested serializable structs are flattened into one column per field, with the struct name above them. Auto-properties with `[field: SerializeField]` get clean titles and a field with a `[Label]` takes it as its title, like in the inspector. Sort by clicking a header, resize by dragging its edge, search names and values, filter to problems only. The name and check columns stay in place while the rest scrolls sideways.
 - **Inline editing** through `SerializedProperty`, so Undo, dirty marking and saving behave like the inspector. Editing a cell of a selected row writes the same value to every selected row.
 - **Side panel** on the right, with three tabs:
   - **Inspector:** the normal inspector of the selected rows, for fields a cell cannot edit, like `[SerializeReference]` lists, and the `[Button]` methods of Base Attributes.

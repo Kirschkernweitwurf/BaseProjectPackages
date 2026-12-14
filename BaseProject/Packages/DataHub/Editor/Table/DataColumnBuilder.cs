@@ -95,7 +95,7 @@ namespace Base.DataHubPackage.Editor.Table
                 if (rules.IsHidden(path))
                     continue;
 
-                string label = DataColumnLabel.Clean(field.Name);
+                string label = DataColumnLabel.Of(field);
                 Type fieldType = field.FieldType;
 
                 bool isReference = Attribute.IsDefined(field, typeof(SerializeReference));
