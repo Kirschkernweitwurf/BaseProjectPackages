@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-14
+
 ### Added
 
 - `IDataPreview.SetRepaint` hands a preview a way to redraw only the hub, for a picture that renders between
