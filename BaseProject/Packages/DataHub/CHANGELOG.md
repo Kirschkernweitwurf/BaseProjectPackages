@@ -6,6 +6,11 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- A dropdown in the table leaves out enum members marked `[HideInInspector]`, so a value only code may set, like a
+  "none", can't be picked there.
+
 ## [1.10.1] - 2026-12-14
 
 ### Fixed

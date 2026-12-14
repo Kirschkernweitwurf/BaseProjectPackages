@@ -41,7 +41,8 @@ Not sure what something does? Hover it. Tooltips are kept to one short line.
 1. The hub opens on the **Overview**. Click a tile or a line in **Needs a look** to jump there, or pick a kind
    of data in the sidebar. Click the arrow next to a group to fold it.
 2. Click a cell to edit it. Numbers, text, yes or no and dropdowns all work right in the table. A number cell
-   takes a sum like `2*3` too. Press **Enter** or click anywhere else to keep what you typed.
+   takes a sum like `2*3` too. Press **Enter** or click anywhere else to keep what you typed. A dropdown leaves out
+   enum members marked `[HideInInspector]`, like a "none" only code may set.
 3. To change many rows at once, select them with Ctrl or Shift and edit one of their cells. Every selected row
    gets the new value.
 4. Things the table can't edit, like effect lists, are in the **Inspector** tab on the right.

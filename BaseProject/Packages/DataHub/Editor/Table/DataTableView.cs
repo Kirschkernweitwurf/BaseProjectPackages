@@ -1061,6 +1061,14 @@ namespace Base.DataHubPackage.Editor.Table
             && !current.shift
             && !EditorGUI.actionKey;
 
+        private static bool IsHiddenMember(Type enumType, string member)
+        {
+            FieldInfo field = enumType?.GetField(member, BindingFlags.Public | BindingFlags.Static);
+
+            return field != null
+                && field.IsDefined(typeof(HideInInspector), false);
+        }
+
         private void BeginEdit(DataRow row, DataColumn column, DataValidation validation)
         {
             CommitEdit(validation);
@@ -1078,20 +1086,30 @@ namespace Base.DataHubPackage.Editor.Table
         }
 
         // The menu answers outside the GUI pass, so its choice is kept with its cell and written on the next draw.
+        // A member marked [HideInInspector] stays out of it, like a "none" that only code may set.
         private void ShowEnumMenu(Rect cell, DataRow row, DataColumn column, SerializedProperty property,
             DataTableHooks hooks)
         {
             string[] names = property.enumDisplayNames;
-            GUIContent[] options = new GUIContent[names.Length];
+            string[] members = property.enumNames;
+            List<int> shown = new();
 
             for (int i = 0; i < names.Length; i++)
-                options[i] = new GUIContent(names[i]);
+            {
+                if (!IsHiddenMember(column.FieldType, members[i]))
+                    shown.Add(i);
+            }
 
-            EditorUtility.DisplayCustomMenu(cell, options, property.enumValueIndex, (_, _, selected) =>
+            GUIContent[] options = new GUIContent[shown.Count];
+
+            for (int i = 0; i < shown.Count; i++)
+                options[i] = new GUIContent(names[shown[i]]);
+
+            EditorUtility.DisplayCustomMenu(cell, options, shown.IndexOf(property.enumValueIndex), (_, _, selected) =>
             {
                 _choiceRow = row;
                 _choiceColumn = column;
-                _choiceIndex = selected;
+                _choiceIndex = shown[selected];
 
                 hooks.Repaint?.Invoke();
             }, null);
