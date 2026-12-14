@@ -6,6 +6,8 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-14
+
 ### Changed
 
 - A field with a `[Label]` takes it as its column title and as its name in the Used In lists, like in the inspector,
