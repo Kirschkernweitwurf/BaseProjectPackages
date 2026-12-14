@@ -6,6 +6,11 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The Used In tab draws only the lines in view. For a card that fits into 76 lists it repainted in about 20 ms and
+  now in about 5.
+
 ## [1.9.1] - 2026-12-14
 
 ### Fixed

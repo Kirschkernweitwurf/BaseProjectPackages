@@ -45,10 +45,24 @@ namespace Base.DataHubPackage.Editor.Lists
         internal static bool DrawLayout(Object asset, string detail, int count, bool isMixed, bool canRemove,
             object lineKey, DataCountBox countBox, DataHubStyles styles, out int wanted, out bool isStep)
         {
+            Rect line = GUILayoutUtility.GetRect(0f, Height, GUILayout.ExpandWidth(true));
+
+            return Draw(line, asset, detail, count, isMixed, canRemove, lineKey, countBox, styles, out wanted,
+                out isStep);
+        }
+
+        /// <summary>
+        /// Draws one line into <paramref name="line"/>, for a tab that places its lines itself so it can skip the
+        /// ones scrolled out of view.
+        /// </summary>
+        /// <param name="line">The space of the line, <see cref="Height"/> tall.</param>
+        /// <inheritdoc cref="DrawLayout"/>
+        internal static bool Draw(Rect line, Object asset, string detail, int count, bool isMixed, bool canRemove,
+            object lineKey, DataCountBox countBox, DataHubStyles styles, out int wanted, out bool isStep)
+        {
             wanted = count;
             isStep = false;
 
-            Rect line = GUILayoutUtility.GetRect(0f, Height, GUILayout.ExpandWidth(true));
             Rect row = new(line.x, line.y, line.width, EditorTableStyles.RowHeight);
 
             if (row.Contains(Event.current.mousePosition))

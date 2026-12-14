@@ -31,7 +31,10 @@ namespace Base.DataHubPackage.Editor.Lists
         private readonly List<DataListUse> _uses = new();
 
         private Object[] _boundTargets;
+        private Rect _inUseLines;
+        private Rect _notInUseLines;
         private Vector2 _scroll;
+        private float _viewHeight;
 
         /// <summary>Forgets every list found, so the next draw searches the project again.</summary>
         internal void Invalidate() => _boundTargets = null;
@@ -46,6 +49,7 @@ namespace Base.DataHubPackage.Editor.Lists
         {
             GUILayout.BeginArea(area);
 
+            _viewHeight = area.height;
             bool isChanged = DrawContent(targets, index, styles);
 
             GUILayout.EndArea();
@@ -125,10 +129,10 @@ namespace Base.DataHubPackage.Editor.Lists
 
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
 
-            if (DrawSection(InUseFormat, InUseTooltip, _inUse, targets, styles))
+            if (DrawSection(InUseFormat, InUseTooltip, _inUse, targets, ref _inUseLines, styles))
                 isChanged = true;
 
-            if (DrawSection(NotInUseFormat, NotInUseTooltip, _notInUse, targets, styles))
+            if (DrawSection(NotInUseFormat, NotInUseTooltip, _notInUse, targets, ref _notInUseLines, styles))
                 isChanged = true;
 
             EditorGUILayout.EndScrollView();
@@ -218,7 +222,7 @@ namespace Base.DataHubPackage.Editor.Lists
             => SerializedOf(use.Owner).FindProperty(use.Field.PropertyPath);
 
         private bool DrawSection(string format, string tooltip, List<DataListUse> uses, Object[] targets,
-            DataHubStyles styles)
+            ref Rect lines, DataHubStyles styles)
         {
             if (uses.Count == 0)
                 return false;
@@ -226,13 +230,14 @@ namespace Base.DataHubPackage.Editor.Lists
             DrawSectionLabel(format, tooltip, uses.Count, styles);
             EditorGUILayout.BeginVertical(styles.Card);
 
-            bool isChanged = false;
+            Rect space = GUILayoutUtility.GetRect(0f, uses.Count * DataListRowGui.Height, GUILayout.ExpandWidth(true));
 
-            foreach (DataListUse use in uses)
-            {
-                if (DrawUse(use, targets, styles))
-                    isChanged = true;
-            }
+            // The layout pass gets no real space yet, so it reuses the space of the pass before. Every event then
+            // draws the same lines, which keeps the control ids of their buttons and count boxes.
+            if (Event.current.type != EventType.Layout)
+                lines = space;
+
+            bool isChanged = DrawVisibleUses(uses, targets, lines, styles);
 
             EditorGUILayout.EndVertical();
             GUILayout.Space(EditorMetrics.SectionGap);
@@ -240,7 +245,28 @@ namespace Base.DataHubPackage.Editor.Lists
             return isChanged;
         }
 
-        private bool DrawUse(DataListUse use, Object[] targets, DataHubStyles styles)
+        // Only the lines in view are drawn. A card sits in dozens of lists, and laying out every line on every event
+        // made the tab slow.
+        private bool DrawVisibleUses(List<DataListUse> uses, Object[] targets, Rect lines, DataHubStyles styles)
+        {
+            float height = DataListRowGui.Height;
+            int first = Mathf.Max(0, Mathf.FloorToInt((_scroll.y - lines.y) / height));
+            int last = Mathf.Min(uses.Count - 1, Mathf.FloorToInt((_scroll.y + _viewHeight - lines.y) / height));
+
+            bool isChanged = false;
+
+            for (int i = first; i <= last; i++)
+            {
+                Rect line = new(lines.x, lines.y + i * height, lines.width, height);
+
+                if (DrawUse(uses[i], targets, line, styles))
+                    isChanged = true;
+            }
+
+            return isChanged;
+        }
+
+        private bool DrawUse(DataListUse use, Object[] targets, Rect line, DataHubStyles styles)
         {
             if (use.Owner == null)
                 return false;
@@ -253,7 +279,7 @@ namespace Base.DataHubPackage.Editor.Lists
             int count = CountAll(list, targets, out bool isMixed);
 
             // The targets are part of the line, so a count typed for one selection never reaches another.
-            if (!DataListRowGui.DrawLayout(use.Owner, use.Field.Label, count, isMixed, false,
+            if (!DataListRowGui.Draw(line, use.Owner, use.Field.Label, count, isMixed, false,
                     (use.Owner, use.Field.PropertyPath, targets), _countBox, styles, out int wanted, out bool isStep))
                 return false;
 
