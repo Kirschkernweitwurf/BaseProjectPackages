@@ -203,6 +203,7 @@ namespace Base.DataHubPackage.Editor
 
             EnsureInitialized();
             DataSaveWatcher.Saving += _usage.Forget;
+            DataImportWatcher.Changed += _usage.Forget;
             _recent.Start();
         }
 
@@ -279,7 +280,10 @@ namespace Base.DataHubPackage.Editor
             _recent?.Stop();
 
             if (_usage != null)
+            {
                 DataSaveWatcher.Saving -= _usage.Forget;
+                DataImportWatcher.Changed -= _usage.Forget;
+            }
 
             // Plain C# objects, so a window torn down before it ever drew has real nulls here.
             _view?.CommitEdit(_validation);
@@ -419,7 +423,7 @@ namespace Base.DataHubPackage.Editor
             {
                 _index.Rebuild();
                 _collections.Clear();
-                _usage.ClearAll();
+                _usage.Clear();
                 _sidePanel.Invalidate();
                 _pins.Invalidate();
                 _recent.Invalidate();

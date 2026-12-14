@@ -9,17 +9,19 @@ namespace Base.DataHubPackage.Editor.Validation
     /// <summary>
     /// Which assets other data assets or scenes refer to. Data assets are read as they are loaded, not from
     /// the saved dependency data, so a card added to a deck counts as used before the deck is saved. Scenes
-    /// are read from the dependency data, once per rebuild, because they change rarely and are expensive to
-    /// open. Collections and catalogs are left out, also on the way from a scene: every card is in its collection
-    /// and its catalog, which says nothing about whether it is played. Reading an asset is the slow part and an edit
-    /// changes only one or a few, so an asset is read again only once its dirty count moved.
+    /// are read from the dependency data, because they change rarely and are expensive to open, and followed again
+    /// only once a scene or an asset they reach changed. Collections and catalogs are left out, also on the way from
+    /// a scene: every card is in its collection and its catalog, which says nothing about whether it is played.
+    /// Reading an asset is the slow part and an edit or an import changes only one or a few, so an asset is read
+    /// again only once its dirty count moved or it changed on disk.
     /// </summary>
     internal sealed class DataUsageIndex
     {
+        private const string SceneExtension = ".unity";
+        private const string ScenesFilter = "t:Scene";
+
         private readonly DataAssetIndex _assets;
         private readonly DataHubRegistry _registry;
-
-        private const string ScenesFilter = "t:Scene";
 
         private readonly Dictionary<string, (int Edits, List<Object> References)> _readOwners = new();
 
@@ -35,23 +37,28 @@ namespace Base.DataHubPackage.Editor.Validation
             _registry = registry;
         }
 
-        /// <summary>Forgets what the data assets hold, after an edit. Scenes are kept until the next rebuild.</summary>
+        /// <summary>
+        /// Collects the uses again on the next check, after an edit or a project change. Only assets edited or
+        /// changed on disk since their last read are read again.
+        /// </summary>
         internal void Clear() => _used = null;
 
-        /// <summary>Forgets what the assets at <paramref name="paths"/> hold, before they are saved.</summary>
-        /// <param name="paths">The assets about to be saved.</param>
+        /// <summary>
+        /// Forgets what the assets at <paramref name="paths"/> hold, before they are saved or after they changed on
+        /// disk. The scenes are followed again when one of them or an asset they reach is among the paths.
+        /// </summary>
+        /// <param name="paths">The assets saved, imported, deleted or moved, with the old paths of moved ones.</param>
         internal void Forget(string[] paths)
         {
-            foreach (string path in paths)
-                _readOwners.Remove(path);
-        }
-
-        /// <summary>Forgets everything, after the project changed on disk.</summary>
-        internal void ClearAll()
-        {
             _used = null;
-            _sceneDependencies = null;
-            _readOwners.Clear();
+
+            foreach (string path in paths)
+            {
+                _readOwners.Remove(path);
+
+                if (IsReachedFromScenes(path))
+                    _sceneDependencies = null;
+            }
         }
 
         /// <summary>True when another data asset that is not a collection refers to <paramref name="asset"/>.</summary>
@@ -138,6 +145,10 @@ namespace Base.DataHubPackage.Editor.Validation
 
         private bool IsListType(Type type) => _registry.IsCollectionType(type)
             || _registry.IsCatalogType(type);
+
+        // A new scene is not reached yet but adds to what is.
+        private bool IsReachedFromScenes(string path) => path.EndsWith(SceneExtension, StringComparison.Ordinal)
+            || (_sceneDependencies != null && _sceneDependencies.Contains(path));
 
         private static void CollectReferences(Object owner, List<Object> references)
         {

@@ -6,6 +6,12 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A save, an import or another change to the project no longer stalls the window for most of a second. The usage
+  check reads again only the assets that changed on disk and follows the scenes again only when one of them or an
+  asset they reach changed.
+
 ## [1.9.0] - 2026-12-09
 
 ### Added
