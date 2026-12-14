@@ -334,10 +334,12 @@ namespace Base.DataHubPackage.Editor
         };
 
         // The editor's field look on hover and focus only. A table full of boxed fields reads as a form
-        // rather than as data. The values are what the eye should find.
+        // rather than as data. The values are what the eye should find. Every cell takes the text field's
+        // corner with a border to match, since the popup's own border leaves room for its arrow and would
+        // stretch the rounded box into a blur.
         private GUIStyle BuildCellField(GUIStyle source, TextAnchor alignment)
         {
-            int radius = Mathf.Max(1, source.border.left);
+            int radius = Mathf.Max(1, EditorStyles.textField.border.left);
 
             // Renamed, because Unity 6 draws the editor's own field styles from its style sheet by name and
             // would put the box back whatever the background says.
@@ -346,7 +348,8 @@ namespace Base.DataHubPackage.Editor
                 name = CellStyleName + source.name,
                 alignment = alignment,
                 clipping = TextClipping.Clip,
-                margin = new RectOffset()
+                margin = new RectOffset(),
+                border = EditorStyleUtility.UniformPadding(radius)
             };
 
             style.normal.background = null;
