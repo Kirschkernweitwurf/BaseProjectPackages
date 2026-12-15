@@ -8,7 +8,7 @@ namespace Base.CoreDebugPackage.DebugMenu.CheatConsole
     /// </summary>
     public static class BuiltinCheatCommands
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || BASE_DEBUG_MENU
         private const string Bullet = "\u2022";
         private const string ClearCommand = "clear";
         private const string DescriptionColor = "#CFCFCF";

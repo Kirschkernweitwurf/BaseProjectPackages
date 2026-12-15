@@ -10,9 +10,12 @@ All notable changes to this package are recorded here. The format follows
 
 - The debug menu opens its consoles embedded, so it counts as one screen with them: Back closes the debug menu from
   a console, and nothing behind it reacts to input.
+- The debug draw cheat commands follow `BASE_DEBUG_DRAW` too, so they exist wherever debug drawing works.
 
 ### Added
 
+- `BASE_DEBUG_MENU` keeps the debug menu with both consoles in a release build, so a team build can have the cheat
+  console without being a development build.
 - `autorun.add`, `autorun.remove` and `autorun.list` cheat commands: a command on this list runs on its own, once per
   play session, as soon as the console finds it, for example a personal `CheatMacro` once the scene with its cheats
   loads. Once per session keeps a toggle cheat on. The list is per machine (PlayerPrefs), so it stays out of version

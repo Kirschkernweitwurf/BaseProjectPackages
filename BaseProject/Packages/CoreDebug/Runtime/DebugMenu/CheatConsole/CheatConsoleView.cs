@@ -15,7 +15,7 @@ namespace Base.CoreDebugPackage.DebugMenu.CheatConsole
     /// </summary>
     public sealed class CheatConsoleView : Menu
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || BASE_DEBUG_MENU
         private const string CommandPrefix = "\u203A ";
         private const string ErrorPrefix = "[Error] ";
         private const string WarningPrefix = "[Warning] ";

@@ -13,11 +13,12 @@ namespace Base.CoreDebugPackage.DebugMenu
     /// Debug menu that hosts the cheat console and the log console. It is toggled by input and
     /// switches between the two consoles, opening each one as a child of this menu. The tabs work like a
     /// segmented control: the open console's tab is filled and bold. The console that was shown last is
-    /// remembered and restored the next time the debug menu opens.
+    /// remembered and restored the next time the debug menu opens. It only exists in the editor and in
+    /// development builds; define <c>BASE_DEBUG_MENU</c> to keep it in a release build too.
     /// </summary>
     public sealed class DebugMenuController : Menu
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || BASE_DEBUG_MENU
         [Title("Consoles")]
         [Required] [SerializeField] private Button cheatConsoleButton;
         [Required] [SerializeField] private Button logConsoleButton;

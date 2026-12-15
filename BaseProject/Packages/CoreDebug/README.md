@@ -39,6 +39,8 @@ The debug menu, cheat console and log console prefabs ship in `Base.ContentPacka
   restarts (last 50 commands). `history.clear` forgets it.
 - `LogConsoleView` mirrors Unity's log stream, `CustomLogger` output included. Capturing starts
   before the first scene loads, so every log is buffered even while the menu is closed.
+- The debug menu and both consoles are compiled out of a release build. Define `BASE_DEBUG_MENU`
+  to keep them, for example in a team build that should not be a development build.
 
 ### Debug Draw
 

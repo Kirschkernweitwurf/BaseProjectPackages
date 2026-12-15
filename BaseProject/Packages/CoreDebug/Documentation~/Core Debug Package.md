@@ -24,6 +24,8 @@ Press **F1** in play mode (the default binding) to open the debug menu. It remem
 
 The prefabs for the menu and both consoles are in the Content package.
 
+The debug menu only exists in the editor and in development builds. Programmers can keep it in a release build by defining `BASE_DEBUG_MENU`, for example in the build profile's scripting defines.
+
 ## Debug drawing
 
 `DebugDraw` draws lines, arrows, boxes, spheres and text labels that are visible in the Game view and in development builds, not only in the Scene view. Programmers call it from code; everyone else sees the result.

@@ -10,7 +10,7 @@ namespace Base.CoreDebugPackage.DebugMenu.CheatConsole
     /// </summary>
     internal sealed class CheatHistoryStore
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || BASE_DEBUG_MENU
         private const string ClearCommand = "history.clear";
         private const string ClearedMessage = "Command history cleared.";
         private const char EntrySeparator = '\n';

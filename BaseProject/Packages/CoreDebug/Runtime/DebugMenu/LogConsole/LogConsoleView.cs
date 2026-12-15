@@ -18,7 +18,7 @@ namespace Base.CoreDebugPackage.DebugMenu.LogConsole
     /// </summary>
     public sealed class LogConsoleView : Menu
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || BASE_DEBUG_MENU
         private const string DefaultColor = "#E5E5EA";
         private const string ErrorColor = "#FF453A";
         private const int MaxLines = 200;

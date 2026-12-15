@@ -8,7 +8,7 @@ namespace Base.CoreDebugPackage.DebugMenu.CheatConsole
     /// </summary>
     internal static class DebugDrawCheatCommands
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || BASE_DEBUG_DRAW
         private const string ClearCommand = "debugdraw_clear";
         private const string ClearDescription = "Removes everything debug draw is currently showing.";
         private const string ClearedMessage = "Debug draw cleared.";

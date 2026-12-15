@@ -14,7 +14,7 @@ namespace Base.CoreDebugPackage.DebugMenu.CheatConsole
     /// </summary>
     internal sealed class CheatAutoRun
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || BASE_DEBUG_MENU
         private const string AddCommand = "autorun.add";
         private const string AddedFormat = "{0} now runs once per play session, as soon as the console finds it.";
         private const string AlreadyAddedFormat = "{0} already runs automatically.";

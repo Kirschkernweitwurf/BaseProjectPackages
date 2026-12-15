@@ -10,7 +10,7 @@ namespace Base.CoreDebugPackage.DebugMenu.CheatConsole
     /// </summary>
     internal static class CheatMacroRunner
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || BASE_DEBUG_MENU
         private const string LineFormat = "{0}: {1}";
         private const string ResourcesFolder = "CheatMacros";
         private const string SelfCallFormat = "skipped, {0} is already running.";
